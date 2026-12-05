@@ -256,7 +256,7 @@ export function Inspector({ conversation, model }: { conversation: Conversation;
   const adv = visible.filter((f) => f.advanced);
 
   return (
-    <aside className="flex w-[300px] shrink-0 flex-col border-l border-line bg-panel/40" aria-label="Inspector">
+    <aside className="flex w-full shrink-0 md:w-[300px] flex-col border-l border-line bg-panel/40" aria-label="Inspector">
       <div className="flex-1 space-y-5 overflow-y-auto p-4">
         <section>
           <Label hint="This conversation">System prompt</Label>

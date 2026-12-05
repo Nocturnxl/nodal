@@ -1,6 +1,7 @@
 import { Archive, ArchiveRestore, Lock, Pencil, Pin, PinOff, Plus, Search, Settings as SettingsIcon, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConversationListItem } from '@shared/types';
+import { useBackCloses, useLayout, useNarrow } from '../lib/layout';
 import { relativeTime } from '../lib/tree';
 import { useStore } from '../store';
 import { Button, IconButton, Logo, cx } from './ui';
@@ -99,17 +100,39 @@ export function Sidebar() {
   const openSettings = useStore((s) => s.openSettings);
   const encrypted = useStore((s) => s.encrypted);
   const lock = useStore((s) => s.lock);
+  const currentId = useStore((s) => s.currentId);
+  const narrow = useNarrow();
+  const navOpen = useLayout((s) => s.navOpen);
+  const setNavOpen = useLayout((s) => s.setNavOpen);
+  const closeNav = useCallback(() => setNavOpen(false), [setNavOpen]);
+  // On a narrow screen the list is a slide-out menu: picking a conversation closes it.
+  useEffect(() => closeNav(), [currentId, closeNav]);
+  useBackCloses(narrow && navOpen, closeNav);
 
-  return (
-    <aside className="flex w-[264px] shrink-0 flex-col border-r border-line bg-panel" aria-label="Conversations">
+  const aside = (
+    <aside className={cx('flex w-[264px] shrink-0 flex-col border-r border-line bg-panel', narrow && 'h-full max-w-[85vw] pt-[var(--inset-top,0px)] pb-[var(--inset-bottom,0px)]')} aria-label="Conversations">
       <div className="px-3.5 pt-3.5 pb-1">
         <Logo size={24} />
       </div>
       <div className="flex items-center gap-2 p-2.5">
-        <Button className="flex-1" onClick={() => void newChat()} title="New chat (Ctrl+N)">
+        <Button
+          className="flex-1"
+          onClick={() => {
+            closeNav();
+            void newChat();
+          }}
+          title="New chat (Ctrl+N)"
+        >
           <Plus size={14} /> New chat
         </Button>
-        <IconButton label="Settings (Ctrl+,)" onClick={() => openSettings('providers')} className="h-8 w-8">
+        <IconButton
+          label="Settings (Ctrl+,)"
+          onClick={() => {
+            closeNav();
+            openSettings('providers');
+          }}
+          className="h-8 w-8"
+        >
           <SettingsIcon size={15} />
         </IconButton>
         {encrypted && (
@@ -129,5 +152,15 @@ export function Sidebar() {
         {conversations.length === 0 && <div className="px-3 py-6 text-center text-[13px] text-faint">{search ? 'No conversations match.' : 'No conversations yet.'}</div>}
       </div>
     </aside>
+  );
+
+  if (!narrow) return aside;
+  return (
+    <>
+      {navOpen && <div className="fixed inset-0 z-30 bg-black/30" aria-hidden onClick={closeNav} />}
+      <div className={cx('fixed inset-y-0 left-0 z-30 transition-transform duration-200', navOpen ? 'translate-x-0' : '-translate-x-full')} inert={!navOpen}>
+        {aside}
+      </div>
+    </>
   );
 }

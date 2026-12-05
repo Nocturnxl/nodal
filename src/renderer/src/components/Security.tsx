@@ -306,6 +306,25 @@ export function SecuritySettings() {
   );
 }
 
+/**
+ * Settings → Security on Android. The passphrase vault is not available there yet; the
+ * database, attachments and keys are sealed with a key held by the Android Keystore.
+ */
+export function AndroidSecurity() {
+  return (
+    <div className="space-y-4 p-5">
+      <Card title="Encryption on this device">
+        <p className="text-[13px] text-muted">
+          Your conversations, attachments and provider keys are stored encrypted, with a key kept in the Android Keystore. Only NODAL on this phone can read them, and uninstalling the app erases them.
+        </p>
+        <p className="text-[13px] text-muted">
+          Passphrase encryption is not available on Android yet. An encrypted export, in Data, still protects a copy with a passphrase of its own.
+        </p>
+      </Card>
+    </div>
+  );
+}
+
 /** Settings → Data: write the full export encrypted with its own passphrase. */
 export function EncryptedExport() {
   const toast = useStore((s) => s.toast);

@@ -1,24 +1,11 @@
 import Database from 'better-sqlite3-multiple-ciphers';
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { MIGRATIONS, type Migration } from './schema';
+
+export { MIGRATIONS, type Migration };
 
 export type Db = Database.Database;
-
-export interface Migration {
-  version: number;
-  name: string;
-  sql: string;
-}
-
-// Numbered SQL files, bundled as text at build time.
-const files = import.meta.glob('./migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-
-export const MIGRATIONS: Migration[] = Object.entries(files)
-  .map(([path, sql]) => {
-    const name = path.split('/').pop()!;
-    return { version: Number.parseInt(name, 10), name, sql };
-  })
-  .sort((a, b) => a.version - b.version);
 
 export class MigrationError extends Error {
   constructor(

@@ -1,0 +1,66 @@
+/*
+ * Android-only adjustments, loaded after the shared stylesheet. Layout changes
+ * for narrow screens live in the components themselves (Tailwind md:
+ * breakpoints), so the desktop window, which is never narrower than 860 px,
+ * is unaffected. This file covers what only a touch device needs.
+ */
+
+@layer base {
+  :root {
+    /* The app draws behind the status and navigation bars; keep content out from under them. */
+    --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+    --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+    --font-sans: Roboto, 'Google Sans', system-ui, sans-serif;
+    --font-mono: 'Roboto Mono', 'Droid Sans Mono', monospace;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
+    box-sizing: border-box;
+    overscroll-behavior: none;
+    /* 16 px keeps Chrome from zooming into a field when it gets focus. */
+    font-size: 15px;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/*
+ * No hover on a touchscreen: controls that the desktop reveals on hover
+ * (message actions, conversation actions) stay visible.
+ */
+@media (hover: none) {
+  .group .group-hover\:opacity-100 {
+    opacity: 1;
+  }
+  .group .group-hover\:flex {
+    display: flex;
+  }
+  .group .group-hover\:invisible {
+    visibility: hidden;
+  }
+}
+
+.fatal {
+  max-width: 28rem;
+  margin: 20vh auto 0;
+  padding: 0 1.5rem;
+}
+.fatal h1 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+.fatal p {
+  color: var(--muted);
+  white-space: pre-wrap;
+}

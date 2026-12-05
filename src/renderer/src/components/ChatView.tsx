@@ -1,17 +1,46 @@
-import { ChevronDown, Download, PanelRight, TriangleAlert } from 'lucide-react';
-import { useMemo } from 'react';
+import { ChevronDown, Download, Menu, PanelRight, TriangleAlert } from 'lucide-react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { nodal } from '../lib/ipc';
+import { useBackCloses, useLayout, useNarrow } from '../lib/layout';
 import { currentPath, findModel, useStore } from '../store';
 import { Composer } from './Composer';
 import { Inspector } from './Inspector';
 import { MessageList } from './MessageList';
 import { Button, IconButton, Logo } from './ui';
 
+/** Opens the conversation list on a narrow screen; hidden on wide ones. */
+function MenuButton() {
+  const setNavOpen = useLayout((s) => s.setNavOpen);
+  return (
+    <IconButton label="Conversations" className="md:hidden" onClick={() => setNavOpen(true)}>
+      <Menu size={17} />
+    </IconButton>
+  );
+}
+
+/** On a narrow screen the inspector slides over the chat from the right. */
+function InspectorSheet({ open, onClose, children }: { open: boolean; onClose(): void; children: ReactNode }) {
+  useBackCloses(open, onClose);
+  if (!open) return null;
+  return (
+    <>
+      <div className="fixed inset-0 z-40 bg-black/30" aria-hidden onClick={onClose} />
+      <div className="fixed inset-y-0 right-0 z-40 flex w-[300px] max-w-[92vw] bg-bg pt-[var(--inset-top,0px)] pb-[var(--inset-bottom,0px)] shadow-xl">
+        {children}
+      </div>
+    </>
+  );
+}
+
 function EmptyState() {
   const providers = useStore((s) => s.providers);
   const setPicker = useStore((s) => s.setPicker);
   const setWelcome = useStore((s) => s.setWelcome);
   return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <header className="flex h-11 shrink-0 items-center border-b border-line px-2 md:hidden">
+        <MenuButton />
+      </header>
     <div className="flex flex-1 items-center justify-center">
       <div className="brand-glow flex max-w-sm flex-col items-center px-16 py-14 text-center">
         <Logo size={64} wordmark={false} className="mb-5" />
@@ -21,6 +50,7 @@ function EmptyState() {
           {providers.length ? 'Choose a model' : 'Connect a provider'}
         </Button>
       </div>
+    </div>
     </div>
   );
 }
@@ -36,6 +66,12 @@ export function ChatView() {
   const toastError = useStore((s) => s.toastError);
   const notice = useStore((s) => (detail ? s.status[detail.conversation.providerId]?.notice : undefined));
   const path = useMemo(() => currentPath(detail), [detail]);
+  const narrow = useNarrow();
+  const sheetOpen = useLayout((s) => s.sheetOpen);
+  const setSheetOpen = useLayout((s) => s.setSheetOpen);
+  const closeSheet = useCallback(() => setSheetOpen(false), [setSheetOpen]);
+  const showInspector = narrow ? sheetOpen : inspectorOpen;
+  const toggleInspector = () => (narrow ? setSheetOpen(!sheetOpen) : void setSettings({ inspectorOpen: !inspectorOpen }));
 
   if (!detail) return <EmptyState />;
   const conv = detail.conversation;
@@ -56,7 +92,8 @@ export function ChatView() {
   return (
     <div className="flex min-w-0 flex-1">
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-2 md:px-4">
+          <MenuButton />
           <h1 className="min-w-0 flex-1 truncate text-[14px] font-semibold">{conv.title}</h1>
           <button
             type="button"
@@ -68,10 +105,10 @@ export function ChatView() {
             {missing && <TriangleAlert size={12} className="shrink-0 text-warn" aria-label="Not in the current model list" />}
             <ChevronDown size={13} className="shrink-0 text-muted" />
           </button>
-          <IconButton label="Export as Markdown" onClick={() => void exportAs('markdown')}>
+          <IconButton label="Export as Markdown" className="max-md:hidden" onClick={() => void exportAs('markdown')}>
             <Download size={15} />
           </IconButton>
-          <IconButton label={inspectorOpen ? 'Hide inspector (Ctrl+I)' : 'Show inspector (Ctrl+I)'} onClick={() => void setSettings({ inspectorOpen: !inspectorOpen })} aria-pressed={inspectorOpen}>
+          <IconButton label={showInspector ? 'Hide inspector (Ctrl+I)' : 'Show inspector (Ctrl+I)'} onClick={toggleInspector} aria-pressed={showInspector}>
             <PanelRight size={15} />
           </IconButton>
         </header>
@@ -106,7 +143,13 @@ export function ChatView() {
 
         <Composer conversation={conv} model={model} providerName={provider?.displayName ?? 'Unknown provider'} />
       </main>
-      {inspectorOpen && <Inspector conversation={conv} model={model} />}
+      {narrow ? (
+        <InspectorSheet open={sheetOpen} onClose={closeSheet}>
+          <Inspector conversation={conv} model={model} />
+        </InspectorSheet>
+      ) : (
+        inspectorOpen && <Inspector conversation={conv} model={model} />
+      )}
     </div>
   );
 }

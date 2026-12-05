@@ -2,6 +2,7 @@ import { ArrowUp, ImagePlus, Mic, Square, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AttachmentRef, Conversation, ModelInfo } from '@shared/types';
 import { nodal } from '../lib/ipc';
+import { isAndroid } from '../lib/platform';
 import { formatTokens } from '../lib/tree';
 import { useStore } from '../store';
 import type { VoicePhase } from '../lib/voice';
@@ -131,7 +132,7 @@ export function Composer({ conversation, model, providerName }: { conversation: 
 
   const rl = status?.rateLimit;
   return (
-    <div className="mx-auto w-full max-w-[820px] px-6 pb-3">
+    <div className="mx-auto w-full max-w-[820px] px-6 pb-3 max-md:px-2 max-md:pb-2">
       <div
         className={cx(
           'rounded-2xl border bg-raised shadow-[0_2px_14px_rgb(22_28_70/0.07)] transition-[border-color,box-shadow]',
@@ -188,7 +189,7 @@ export function Composer({ conversation, model, providerName }: { conversation: 
           className="block max-h-[260px] w-full resize-none bg-transparent px-4 pt-3 pb-1 text-[14.5px] leading-relaxed outline-none placeholder:text-faint"
           onChange={(e) => setDraft(id, e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !isAndroid) {
               e.preventDefault();
               void submit();
             }

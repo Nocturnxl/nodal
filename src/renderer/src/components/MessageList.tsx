@@ -99,7 +99,7 @@ export function MessageList({ conversationId, path, all }: { conversationId: str
         className="h-full overflow-y-auto"
         data-testid="message-scroll"
       >
-        <div ref={innerRef} className="relative mx-auto w-full max-w-[820px] px-6" style={{ height: virtualizer.getTotalSize() + 24 }}>
+        <div ref={innerRef} className="relative mx-auto w-full max-w-[820px] px-6 max-md:px-3" style={{ height: virtualizer.getTotalSize() + 24 }}>
           {virtualizer.getVirtualItems().map((v) => {
             const m = path[v.index];
             return (
@@ -107,7 +107,7 @@ export function MessageList({ conversationId, path, all }: { conversationId: str
                 key={v.key}
                 data-index={v.index}
                 ref={virtualizer.measureElement}
-                className="absolute top-0 right-6 left-6"
+                className="absolute top-0 right-6 left-6 max-md:right-3 max-md:left-3"
                 style={{ transform: `translateY(${v.start + 12}px)` }}
               >
                 <MessageItem message={m} siblings={siblings.get(m.id) ?? NO_SIBLINGS} />

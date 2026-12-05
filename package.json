@@ -17,7 +17,7 @@
   },
   "scripts": {
     "dev": "electron-vite dev",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.mobile.json",
     "lint": "eslint src tests",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -35,7 +35,11 @@
     "mock": "node tests/mock/run.mts",
     "rebuild": "electron-builder install-app-deps",
     "dist": "npm run build && npm run notices && electron-builder",
-    "dist:dir": "npm run bundle && npm run notices && electron-builder --dir"
+    "dist:dir": "npm run bundle && npm run notices && electron-builder --dir",
+    "mobile:build": "vite build -c vite.mobile.config.ts",
+    "cap:sync": "npm run mobile:build && cap sync android",
+    "android:apk": "node scripts/android-apk.mjs",
+    "android:open": "cap open android"
   },
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "13.2.0",
@@ -45,8 +49,14 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
+    "@capacitor/android": "9.1.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/cli": "9.1.0",
+    "@capacitor/core": "9.1.0",
     "@electron/fuses": "^2.1.3",
+    "@noble/hashes": "2.4.0",
     "@playwright/test": "1.65.1",
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-virtual": "3.14.26",
     "@types/node": "^24.0.0",

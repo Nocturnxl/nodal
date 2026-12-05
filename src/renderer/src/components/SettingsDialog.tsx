@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import type { Preset } from '@shared/presets';
 import type { AppInfo, KeyCheck, ProviderConfig } from '@shared/types';
 import { parseIpcError, nodal } from '../lib/ipc';
+import { isAndroid } from '../lib/platform';
 import { relativeTime } from '../lib/tree';
 import { useStore, type SettingsSection } from '../store';
 import { ProviderForm } from './ProviderForm';
-import { EncryptedExport, ImportButton, SecuritySettings } from './Security';
+import { AndroidSecurity, EncryptedExport, ImportButton, SecuritySettings } from './Security';
 import { Badge, Button, ErrorDetails, IconButton, Label, Logo, Segmented, Switch, cx } from './ui';
 import { PresetList } from './Welcome';
 
@@ -22,7 +23,7 @@ const SECTIONS: { id: SettingsSection; label: string }[] = [
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 border-b border-line py-3 last:border-0">
+    <div className="flex items-center justify-between gap-6 border-b border-line py-3 last:border-0 max-md:flex-col max-md:items-start max-md:gap-2">
       <div className="min-w-0">
         <div className="font-medium">{title}</div>
         {hint && <div className="text-[12.5px] text-muted">{hint}</div>}
@@ -207,8 +208,8 @@ function Providers() {
   const current = providers.find((p) => p.id === selected);
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex w-52 shrink-0 flex-col border-r border-line p-2">
+    <div className="flex h-full min-h-0 max-md:flex-col">
+      <div className="flex w-52 shrink-0 flex-col border-r border-line p-2 max-md:max-h-[40%] max-md:w-full max-md:border-r-0 max-md:border-b">
         <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
           {providers.map((p) => (
             <button
@@ -228,7 +229,7 @@ function Providers() {
           <Plus size={14} /> Add provider
         </Button>
       </div>
-      <div className="min-w-0 flex-1 overflow-y-auto p-5">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-5 max-md:p-4">
         {adding === 'choose' && (
           <>
             <h3 className="mb-3 text-[15px] font-semibold">Add a provider</h3>
@@ -383,9 +384,11 @@ function Data() {
           }}
         />
       </Row>
-      <Row title="Data folder" hint="The database, the vault and key files, attachments, backups and logs.">
-        <Button onClick={() => void nodal.app.openDataFolder()}>Open folder</Button>
-      </Row>
+      {!isAndroid && (
+        <Row title="Data folder" hint="The database, the vault and key files, attachments, backups and logs.">
+          <Button onClick={() => void nodal.app.openDataFolder()}>Open folder</Button>
+        </Row>
+      )}
     </div>
   );
 }
@@ -397,12 +400,17 @@ function Network() {
   const [ttfb, setTtfb] = useState(String(settings.firstByteTimeoutSec));
   return (
     <div className="p-5">
-      <Row title="Check for updates" hint="The only automatic network call besides your provider requests. Off by default.">
-        <Switch label="Check for updates" checked={settings.updateCheck} onChange={(updateCheck) => void setSettings({ updateCheck })} />
-      </Row>
-      <Row title="Proxy" hint="Leave empty to use the system proxy. Example: http://127.0.0.1:8080 or socks5://127.0.0.1:1080">
-        <input className="field !w-64 font-mono text-[12.5px]" value={proxy} placeholder="System proxy" onChange={(e) => setProxy(e.target.value)} onBlur={() => proxy !== settings.proxy && void setSettings({ proxy: proxy.trim() })} aria-label="Proxy" />
-      </Row>
+      {/* Android has no update check (the store or the APK handles that) and always uses the system proxy. */}
+      {!isAndroid && (
+        <>
+          <Row title="Check for updates" hint="The only automatic network call besides your provider requests. Off by default.">
+            <Switch label="Check for updates" checked={settings.updateCheck} onChange={(updateCheck) => void setSettings({ updateCheck })} />
+          </Row>
+          <Row title="Proxy" hint="Leave empty to use the system proxy. Example: http://127.0.0.1:8080 or socks5://127.0.0.1:1080">
+            <input className="field !w-64 font-mono text-[12.5px]" value={proxy} placeholder="System proxy" onChange={(e) => setProxy(e.target.value)} onBlur={() => proxy !== settings.proxy && void setSettings({ proxy: proxy.trim() })} aria-label="Proxy" />
+          </Row>
+        </>
+      )}
       <Row title="Wait for first token" hint="Seconds to wait before giving up on a reply that has not started. Reasoning models can think for a long time. 5 to 300.">
         <input
           className="field !w-20 text-right"
@@ -441,12 +449,16 @@ function About() {
       </div>
       <p className="mt-1 text-muted">A local, provider-agnostic chat client. No accounts, sync or telemetry.</p>
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-[13px]">
-        <dt className="text-muted">Electron</dt>
+        <dt className="text-muted">{isAndroid ? 'App' : 'Electron'}</dt>
         <dd>{info.electron}</dd>
-        <dt className="text-muted">Chromium</dt>
+        <dt className="text-muted">{isAndroid ? 'WebView' : 'Chromium'}</dt>
         <dd>{info.chrome}</dd>
-        <dt className="text-muted">Node</dt>
-        <dd>{info.node}</dd>
+        {!isAndroid && (
+          <>
+            <dt className="text-muted">Node</dt>
+            <dd>{info.node}</dd>
+          </>
+        )}
         <dt className="text-muted">Platform</dt>
         <dd>{info.platform}</dd>
         <dt className="text-muted">Data folder</dt>
@@ -455,8 +467,8 @@ function About() {
         <dd className="font-mono text-[12px] break-all">{info.logPath}</dd>
       </dl>
       <div className="mt-4 flex gap-2">
-        <Button onClick={() => void nodal.app.openLogFolder()}>Open log folder</Button>
-        <Button onClick={() => void nodal.app.openDataFolder()}>Open data folder</Button>
+        <Button onClick={() => void nodal.app.openLogFolder()}>{isAndroid ? 'Share log' : 'Open log folder'}</Button>
+        {!isAndroid && <Button onClick={() => void nodal.app.openDataFolder()}>Open data folder</Button>}
       </div>
       <p className="mt-4 text-[12.5px] text-muted">Logs hold metadata only: time, provider, model, status, request ID and token counts. Message text is never logged.</p>
     </div>
@@ -474,17 +486,25 @@ export function SettingsDialog() {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/30" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="pop-in fixed top-1/2 left-1/2 z-50 flex h-[min(680px,88vh)] w-[min(920px,94vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-line bg-bg shadow-[var(--shadow)] outline-none"
+          className="pop-in fixed top-1/2 left-1/2 z-50 flex h-[min(680px,88vh)] w-[min(920px,94vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-line bg-bg shadow-[var(--shadow)] outline-none max-md:inset-0 max-md:h-full max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:flex-col max-md:rounded-none max-md:border-0 max-md:pt-[var(--inset-top,0px)] max-md:pb-[var(--inset-bottom,0px)]"
         >
-          <nav className="flex w-40 shrink-0 flex-col gap-0.5 border-r border-line bg-panel p-2" aria-label="Settings sections">
-            <Dialog.Title className="px-2.5 pt-1.5 pb-2 text-[15px] font-semibold">Settings</Dialog.Title>
+          <nav
+            className="flex w-40 shrink-0 flex-col gap-0.5 border-r border-line bg-panel p-2 max-md:w-full max-md:flex-row max-md:items-center max-md:overflow-x-auto max-md:border-r-0 max-md:border-b"
+            aria-label="Settings sections"
+          >
+            <Dialog.Close asChild>
+              <IconButton label="Close settings" className="md:hidden">
+                <X size={17} />
+              </IconButton>
+            </Dialog.Close>
+            <Dialog.Title className="px-2.5 pt-1.5 pb-2 text-[15px] font-semibold max-md:sr-only">Settings</Dialog.Title>
             {SECTIONS.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => open(s.id, providerId)}
                 aria-current={section === s.id}
-                className={cx('rounded-md px-2.5 py-1.5 text-left', section === s.id ? 'bg-hover font-medium' : 'text-muted hover:bg-hover/60 hover:text-fg')}
+                className={cx('shrink-0 rounded-md px-2.5 py-1.5 text-left', section === s.id ? 'bg-hover font-medium' : 'text-muted hover:bg-hover/60 hover:text-fg')}
               >
                 {s.label}
               </button>
@@ -492,14 +512,14 @@ export function SettingsDialog() {
           </nav>
           <div className="relative min-w-0 flex-1 overflow-y-auto">
             <Dialog.Close asChild>
-              <IconButton label="Close settings" className="absolute top-2 right-2 z-10">
+              <IconButton label="Close settings" className="absolute top-2 right-2 z-10 max-md:hidden">
                 <X size={15} />
               </IconButton>
             </Dialog.Close>
             {section === 'providers' && <Providers key={providerId ?? 'none'} />}
             {section === 'appearance' && <Appearance />}
             {section === 'data' && <Data />}
-            {section === 'security' && <SecuritySettings />}
+            {section === 'security' && (isAndroid ? <AndroidSecurity /> : <SecuritySettings />)}
             {section === 'network' && <Network />}
             {section === 'about' && <About />}
           </div>
