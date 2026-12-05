@@ -18,6 +18,23 @@ beforeAll(async () => {
   sqlite3 = await sqlite3InitModule();
 });
 
+function add(store: Store, id: string, conversationId: string, parentId: string | null, role: 'user' | 'assistant', text: string) {
+  return store.insertMessage({
+    id,
+    conversationId,
+    parentId,
+    role,
+    content: [{ type: 'text', text }],
+    providerId: null,
+    modelId: null,
+    reasoningText: null,
+    finishReason: 'stop',
+    usage: null,
+    requestId: null,
+    error: null,
+  });
+}
+
 function freshStore(image: Uint8Array | null = null) {
   const db = openMobileDb(sqlite3, image);
   migrate(db, MIGRATIONS);
@@ -30,8 +47,8 @@ describe('mobile database', () => {
     expect(db.pragma('user_version', { simple: true })).toBe(Math.max(...MIGRATIONS.map((m) => m.version)));
     const provider = store.saveProvider(mockProvider('https://api.example.com/v1'));
     const conv = store.createConversation({ providerId: provider.id, modelId: 'm1', title: 'Garden plans' });
-    const user = store.insertMessage({ id: 'u1', conversationId: conv.id, parentId: null, role: 'user', content: [{ type: 'text', text: 'Which tomatoes grow best in shade?' }], providerId: null, modelId: null, status: 'complete' } as never);
-    store.insertMessage({ id: 'a1', conversationId: conv.id, parentId: user.id, role: 'assistant', content: [{ type: 'text', text: 'Cherry varieties cope best.' }], providerId: provider.id, modelId: 'm1', status: 'complete' } as never);
+    const user = add(store, 'u1', conv.id, null, 'user', 'Which tomatoes grow best in shade?');
+    add(store, 'a1', conv.id, user.id, 'assistant', 'Cherry varieties cope best.');
     expect(store.listMessages(conv.id).map((m) => m.id)).toEqual(['u1', 'a1']);
     expect(store.pathTo('a1').map((m) => m.id)).toEqual(['u1', 'a1']);
   });
@@ -41,8 +58,8 @@ describe('mobile database', () => {
     const provider = store.saveProvider(mockProvider('https://api.example.com/v1'));
     const a = store.createConversation({ providerId: provider.id, modelId: 'm1', title: 'One' });
     const b = store.createConversation({ providerId: provider.id, modelId: 'm1', title: 'Two' });
-    store.insertMessage({ id: 'x', conversationId: a.id, parentId: null, role: 'user', content: [{ type: 'text', text: 'pomegranate molasses' }], providerId: null, modelId: null, status: 'complete' } as never);
-    store.insertMessage({ id: 'y', conversationId: b.id, parentId: null, role: 'user', content: [{ type: 'text', text: 'nothing relevant' }], providerId: null, modelId: null, status: 'complete' } as never);
+    add(store, 'x', a.id, null, 'user', 'pomegranate molasses');
+    add(store, 'y', b.id, null, 'user', 'nothing relevant');
     expect(store.listConversations({ search: 'pomegranate' }).map((c) => c.id)).toEqual([a.id]);
   });
 

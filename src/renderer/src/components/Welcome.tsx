@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { PRESETS, type Preset } from '@shared/presets';
 import type { KeyCheck, ProviderConfig } from '@shared/types';
+import { isAndroid } from '../lib/platform';
 import { formatTokens } from '../lib/tree';
 import { useStore } from '../store';
 import { ProviderForm } from './ProviderForm';
@@ -16,7 +17,7 @@ export function PresetList({ onPick }: { onPick(p: Preset): void }) {
           key={p.id}
           type="button"
           onClick={() => onPick(p)}
-          className="flex items-center gap-3 rounded-lg border border-line bg-raised px-3.5 py-2.5 text-left transition-colors hover:border-accent hover:bg-accent-soft/40"
+          className="flex min-w-0 items-center gap-3 rounded-lg border border-line bg-raised px-3.5 py-2.5 text-left transition-colors hover:border-accent hover:bg-accent-soft/40"
         >
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{p.label}</span>
@@ -49,8 +50,8 @@ export function Welcome() {
             <Logo size={52} className="mb-7" />
             <h1 className="text-[26px] font-semibold tracking-tight">Welcome to NODAL</h1>
             <p className="mt-1.5 mb-6 text-muted">
-              A chat client that runs entirely on this computer. Connect a provider to begin. Your key is encrypted by the operating system, and nothing leaves this machine except the requests you send to
-              the provider you choose.
+              A chat client that runs entirely on this {isAndroid ? 'phone' : 'computer'}. Connect a provider to begin. Your key is encrypted by the operating system, and nothing leaves this{' '}
+              {isAndroid ? 'phone' : 'machine'} except the requests you send to the provider you choose.
             </p>
             <PresetList onPick={setPreset} />
             <div className="mt-4 flex gap-2">

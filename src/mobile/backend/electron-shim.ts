@@ -10,7 +10,7 @@
  */
 
 type Handler = (event: IpcMainInvokeEvent, payload: unknown) => unknown;
-type Listener = (event: unknown, ...args: unknown[]) => void;
+type Listener = (event: unknown, ...args: any[]) => void;
 
 /** The origin the IPC sender check in register.ts accepts on Android. */
 export const MOBILE_ORIGIN = 'app://nodal';

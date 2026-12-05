@@ -71,7 +71,7 @@ export async function openSealedExport(bytes: Uint8Array, passphrase: string): P
   joined.set(body);
   joined.set(tag, body.length);
   try {
-    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce, additionalData: AAD, tagLength: 128 }, key, joined));
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce as BufferSource, additionalData: AAD, tagLength: 128 }, key, joined as BufferSource));
   } catch {
     return null;
   }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PRESETS } from '@shared/presets';
 import type { AuthScheme, KeyCheck, KeyStoreStatus, NormalizedError, ProviderConfig } from '@shared/types';
 import { parseIpcError, nodal } from '../lib/ipc';
+import { isAndroid } from '../lib/platform';
 import { useStore } from '../store';
 import { Button, ErrorDetails, Label } from './ui';
 
@@ -172,8 +173,8 @@ export function ProviderForm({
             aria-label="API key"
           />
           <p className="mt-1 text-[11.5px] text-faint">
-            {preset?.keyHelp ?? 'Encrypted by your operating system and stored only on this computer.'}
-            {preset?.keyHelp && ' The key is encrypted by your operating system and stored only on this computer.'}
+            {preset?.keyHelp ?? `Encrypted by your operating system and stored only on this ${isAndroid ? 'phone' : 'computer'}.`}
+            {preset?.keyHelp && ` The key is encrypted by your operating system and stored only on this ${isAndroid ? 'phone' : 'computer'}.`}
           </p>
         </label>
       )}

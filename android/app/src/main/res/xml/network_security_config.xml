@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NODAL talks to the providers you configure. Like the desktop app, it allows
+  plain http for a model server on this phone or your own network (Ollama,
+  LM Studio and the like); the app itself refuses plain http to anything else,
+  and never sends an API key over plain http outside your network.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

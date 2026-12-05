@@ -21,6 +21,8 @@ Code: `src/mobile/` (entry point, backend shims), `android/` (the Capacitor proj
 
 ### Requirements
 
+The app itself runs on Android 8.0 (API 26) and newer, with an up-to-date Android System WebView (Chrome 94 or later).
+
 - Node.js 24 and npm, as for desktop.
 - JDK 21. Android Studio ships one; or install Temurin 21.
 - The Android SDK. The easiest way is [Android Studio](https://developer.android.com/studio): install it, open it once, and let it download the SDK. Then make sure `ANDROID_HOME` points at the SDK (on Windows usually `%LOCALAPPDATA%\Android\Sdk`).
@@ -65,8 +67,13 @@ CI also builds the debug APK on every push and keeps it for three days as the `n
 - The narrow layout can be tried in the desktop app too: the drawer and the inspector sheet take over below 768 px wide (the desktop window itself never gets that narrow).
 - WebView debugging is off in `capacitor.config.ts`. Turn `webContentsDebuggingEnabled` on locally to inspect the app from `chrome://inspect`.
 
+## Local model servers
+
+LM Studio and Ollama presets point at `127.0.0.1`, which on a phone means the phone itself. To use a server on your PC, put the PC's LAN address in the base URL (for example `http://192.168.1.20:11434/v1`) and make the server listen on the network, not just localhost. As on desktop, plain http is allowed only for this device and private network addresses, and an API key is never sent over plain http anywhere else.
+
 ## Not done yet
 
 - Passphrase encryption (the vault) and its auto-lock.
 - Voice input has not been tried on a phone.
 - No release signing, store listing or update channel.
+- The app icon and splash screen are still Capacitor's defaults.
