@@ -46,9 +46,10 @@ Set `NODAL_USER_DATA` to a folder of your choice to keep development data apart 
 | `npm run dist:dir` | Bundle and package an unpacked build in `dist/` without making an installer. |
 | `npm run verify:package` | Checks the packaged build in `dist/`: fuses, startup, refusal to run as Node, and that a tampered `app.asar` does not start. |
 | `npm run notices` | Regenerates `THIRD-PARTY-NOTICES.md` from what actually ships. |
-| `npm run screenshots` | Regenerates the screenshots in `assets/screenshots` from the built app against a local demo server. |
+| `npm run screenshots` | Regenerates the screenshots in `assets/screenshots` from the built app against a local demo server. With `-- --android`, the Android ones instead; see [android.md](android.md). |
 | `node scripts/make-diagrams.mjs` | Regenerates the architecture diagram in `assets/branding`. |
 | `npm run brand` | Rebuilds the icon and in-app logo from the artwork in `assets/branding/source`. |
+| `npm run android:apk` | Builds the Android debug APK; see [android.md](android.md). |
 | `npm run perf:db`, `npm run perf:ui` | On-demand timings; results are recorded in [measurements.md](measurements.md). |
 | `npm run smoke:venice` | Live check against Venice. Needs `VENICE_API_KEY` in the environment and spends a few hundred tokens. Not part of `npm test`. |
 
@@ -57,7 +58,7 @@ Set `NODAL_USER_DATA` to a folder of your choice to keep development data apart 
 - **Unit tests** (`tests/unit`) cover the parsers, the error table, the adapters against the mock server, the database, the stream manager, the key store, the vault, export and import.
 - **End-to-end tests** (`tests/e2e`) launch the built application and drive it through real use: first run, streaming, stop, branches, errors, attachments, export and restore, encryption, locking, the character list and voice chat (with Chromium's simulated microphone).
 - **Accessibility:** axe-core scans every main screen in both themes against WCAG 2.1 A and AA. This finds missing labels and low contrast; it is not a substitute for testing with a screen reader, which has not been done.
-- **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs lint, typecheck, unit and end-to-end tests, a production dependency audit, packaging, and the package check on Windows, macOS and Linux for every push and pull request.
+- **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs lint, typecheck, unit and end-to-end tests, a dependency audit, packaging, the Android debug APK, and the package check on Windows, macOS and Linux for every push and pull request.
 
 On the macOS CI machine the simulated microphone delivers only silence, so the spoken round trip is exercised on Windows and Linux, and macOS exercises the silent-microphone notice instead.
 
@@ -102,7 +103,7 @@ Releases are built by CI, not on a developer's machine.
    git push origin v0.1.0
    ```
 
-4. CI opens a **draft** GitHub release with the release notes, runs the full checks again for the tag on all three platforms, attaches each platform's installers to the draft, and then adds `SHA256SUMS.txt`.
+4. CI opens a **draft** GitHub release with the release notes, runs the full checks again for the tag on all three platforms, attaches each platform's installers to the draft, adds a signed Android APK if the signing secrets are set ([android.md](android.md#release-apks)), and then adds `SHA256SUMS.txt`.
 5. Review the draft on GitHub and publish it.
 
 Not in place yet: code signing, notarization, and an update feed (`publish` is `null` in `electron-builder.yml`, so the in-app update check does nothing).

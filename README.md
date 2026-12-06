@@ -6,7 +6,7 @@
 
 **Your models. Your endpoints. Your control.**
 
-A desktop interface for AI models that connects straight to the providers and local servers you choose.<br>
+An interface for AI models, on your desktop and on Android, that connects straight to the providers and local servers you choose.<br>
 No account, no middleman, no telemetry.
 
 <a href="https://github.com/Nocturnxl/nodal/releases/latest"><img src="https://img.shields.io/badge/Download-latest_release-4347d9?style=for-the-badge" alt="Download the latest release"></a>
@@ -14,7 +14,7 @@ No account, no middleman, no telemetry.
 [![Release](https://img.shields.io/github/v/release/Nocturnxl/nodal?label=release&color=4347d9)](https://github.com/Nocturnxl/nodal/releases/latest)
 [![CI](https://github.com/Nocturnxl/nodal/actions/workflows/ci.yml/badge.svg)](https://github.com/Nocturnxl/nodal/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4347d9)](LICENSE)
-![Platforms](https://img.shields.io/badge/platforms-Windows_%7C_macOS_%7C_Linux-5a6072)
+![Platforms](https://img.shields.io/badge/platforms-Windows_%7C_macOS_%7C_Linux_%7C_Android-5a6072)
 
 [Download](#download-and-installation) · [Quick start](#quick-start) · [Capabilities](#provider-capability-matrix) · [Privacy](#privacy-and-data-handling) · [Documentation](#documentation)
 
@@ -62,23 +62,58 @@ No account, no middleman, no telemetry.
   </tr>
 </table>
 
-<sub>Screenshots show the application as it ships, connected to a local demo server. The model names and replies in them are placeholders.</sub>
+<p align="center"><b>On Android</b> <sub>early preview</sub></p>
+
+<table>
+  <tr>
+    <td width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/android-chat-dark.png">
+        <img src="assets/screenshots/android-chat-light.png" alt="NODAL on a phone: a conversation with a formatted reply and a code block, and the message box at the bottom">
+      </picture>
+      <p align="center"><sub>The same chat, sized for a phone</sub></p>
+    </td>
+    <td width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/android-conversations-dark.png">
+        <img src="assets/screenshots/android-conversations-light.png" alt="The conversation list open as a drawer over the chat, with New chat and search">
+      </picture>
+      <p align="center"><sub>Conversations in a drawer</sub></p>
+    </td>
+    <td width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/android-controls-dark.png">
+        <img src="assets/screenshots/android-controls-light.png" alt="The conversation controls as a sheet: system prompt, sampling and model options">
+      </picture>
+      <p align="center"><sub>Every control, in a sheet</sub></p>
+    </td>
+    <td width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/android-security-dark.png">
+        <img src="assets/screenshots/android-security-light.png" alt="Security settings on Android: conversations, attachments and keys are encrypted with a key kept in the Android Keystore">
+      </picture>
+      <p align="center"><sub>Encrypted with a Keystore key</sub></p>
+    </td>
+  </tr>
+</table>
+
+<sub>Screenshots show the application as it ships, connected to a local demo server. The model names and replies in them are placeholders. The Android ones are taken from the Android build in a phone-sized window.</sub>
 
 ## Overview
 
-NODAL is a desktop application for talking to AI language models. You tell it where a model lives — a cloud provider such as Venice.ai, OpenRouter or OpenAI, a model running on your own computer through LM Studio or Ollama, or any other server that speaks the OpenAI-compatible API — and it gives you one consistent, capable interface for all of them.
+NODAL is an application for talking to AI language models, for Windows, macOS, Linux and Android. You tell it where a model lives — a cloud provider such as Venice.ai, OpenRouter or OpenAI, a model running on your own computer through LM Studio or Ollama, or any other server that speaks the OpenAI-compatible API — and it gives you one consistent, capable interface for all of them.
 
 Most chat applications are tied to one company's models and keep your conversations on that company's servers. NODAL is the opposite arrangement:
 
 - **You choose the models.** Connect as many providers as you like and switch between them in one picker.
 - **You choose the endpoints.** Any OpenAI-compatible base URL works, including ones on your own machine or network.
-- **You keep the data.** Conversations live in a file on your computer. Requests go directly from your computer to the provider you picked, and nowhere else.
+- **You keep the data.** Conversations live in a file on your own device. Requests go directly from it to the provider you picked, and nowhere else.
 - **You hold the controls.** System prompts, sampling parameters, context limits and each provider's own options are in plain view, per conversation.
 
 It is built for people who want more control over how they work with AI models: enthusiasts, researchers, technical professionals and developers. Using it requires no programming.
 
 > [!NOTE]
-> NODAL is an early release (0.1.0). Windows is the platform it is developed and used on. The macOS and Linux builds pass the same automated tests but have not yet been verified by hand; see [project status](#project-status).
+> NODAL is an early release (0.1.0). Windows is the platform it is developed and used on. The macOS and Linux builds pass the same automated tests but have not yet been verified by hand. The Android app is an early preview that you build yourself; see [project status](#project-status).
 
 ## Core capabilities
 
@@ -133,6 +168,7 @@ Installers are published on the [**Releases page**](https://github.com/Nocturnxl
 | **macOS**, Apple Silicon (M1 or later) | [NODAL-macos-arm64.dmg](https://github.com/Nocturnxl/nodal/releases/latest/download/NODAL-macos-arm64.dmg) | Experimental: automated tests only |
 | **Linux**, x86-64, AppImage | [NODAL-linux-x86_64.AppImage](https://github.com/Nocturnxl/nodal/releases/latest/download/NODAL-linux-x86_64.AppImage) | Experimental: automated tests only |
 | **Linux**, x86-64, Debian/Ubuntu | [NODAL-linux-amd64.deb](https://github.com/Nocturnxl/nodal/releases/latest/download/NODAL-linux-amd64.deb) | Experimental: automated tests only |
+| **Android** 8.0 or later | Not in releases yet: [build the APK](docs/android.md#build-a-debug-apk) | Early preview: no passphrase encryption yet |
 
 On the Releases page, the files named `NODAL-…` are the installers. "Source code (zip)" and "Source code (tar.gz)" are the program's source, which most people do not need.
 
@@ -143,7 +179,7 @@ On the Releases page, the files named `NODAL-…` are the installers. "Source co
 
 There is no automatic update yet: to update, download and install the newer release. Your conversations and settings are kept.
 
-Full, step-by-step instructions for each platform, system notes, and how to uninstall are in the [installation guide](docs/installation.md). Intel Macs and ARM builds for Windows or Linux are not provided.
+Full, step-by-step instructions for each platform, system notes, and how to uninstall are in the [installation guide](docs/installation.md). Intel Macs and ARM builds for Windows or Linux are not provided. For Android, the [Android guide](docs/android.md) covers building and installing the APK.
 
 ## Quick start
 
@@ -174,18 +210,20 @@ NODAL is a self-contained desktop application built on Electron, with a React in
 - The **interface window** draws the screen. It is sandboxed, cannot reach the network, and is never given an API key.
 - The **main process** owns everything sensitive: it stores keys and conversations, builds requests, talks to providers, and streams replies back to the window.
 
+The Android app runs the same interface and the same main-process code inside one WebView, with a small native plugin for key storage, encrypted files, network requests and file pickers. The [Android guide](docs/android.md) explains how.
+
 A provider is described by data (a base URL and how to authenticate) plus a thin adapter. Every provider runs through one shared OpenAI-compatible adapter; a provider's extras, such as Venice's web search or voice services, plug into it without touching the rest of the application. The [architecture document](docs/architecture.md) describes this in detail.
 
 ### Privacy and data handling
 
 | Question | Answer |
 | --- | --- |
-| **Where are my API keys stored?** | On your computer, encrypted by the operating system's credential store (Windows DPAPI, macOS Keychain, or libsecret/KWallet on Linux). The interface window can never read a key back; it can only see whether one is saved and its last four characters. |
+| **Where are my API keys stored?** | On your computer, encrypted by the operating system's credential store (Windows DPAPI, macOS Keychain, or libsecret/KWallet on Linux), or on Android in a file encrypted with a key held by the Android Keystore. A key is only ever sent to the address it was entered for. The interface window can never read a key back; it can only see whether one is saved and its last four characters. |
 | **How are requests sent?** | Directly from your computer to the provider's address, over HTTPS. Plain HTTP is allowed only for servers on your own computer, and on your local network after you confirm it. |
 | **What leaves my machine?** | Only what a request needs, sent only to the provider you chose for that conversation: your messages and attached images, the system prompt, the settings for that request, and that provider's API key. With voice chat on, your recorded speech and the text to be spoken go to the same provider. |
 | **Is there a NODAL server in between?** | No. NODAL has no servers, no accounts and no relay. Nothing is sent to its authors. |
 | **Telemetry, analytics, crash reports?** | None. |
-| **Where are my conversations?** | In a single database file in NODAL's data folder on your computer, with attached images beside it. Optionally encrypted with a passphrase only you know. |
+| **Where are my conversations?** | In a single database file in NODAL's data folder on your computer, with attached images beside it. Optionally encrypted with a passphrase only you know. On Android they are always encrypted, with a key held by the Android Keystore, and passphrase encryption is not available yet. |
 | **Does NODAL contact anything on its own?** | No. The update check is off by default, and no update feed is configured in this release. |
 
 What a provider does with the requests it receives is governed by that provider's own terms; NODAL has no say in it. NODAL's security design is described in [SECURITY.md](SECURITY.md) and the [architecture document](docs/architecture.md). It has not yet had an independent security review.
@@ -204,6 +242,7 @@ Everything is configured inside the application: providers and keys, per-convers
 | [Configuration](docs/configuration.md) | Providers and custom endpoints, all settings, the data folder, environment variables |
 | [Troubleshooting](docs/troubleshooting.md) | Connection errors, keys, local servers, the microphone, forgotten passphrases |
 | [Architecture](docs/architecture.md) | How NODAL is built, its security model, and how data is stored and encrypted |
+| [Android](docs/android.md) | How the Android app is built, how to build and install the APK, and what it does not do yet |
 
 ## Developer resources
 
@@ -232,8 +271,8 @@ Node.js 24 is what the project is built and tested with. `npm run mock` starts a
 | | |
 | --- | --- |
 | **Implemented** | Everything under [core capabilities](#core-capabilities) except the items marked below. Covered by automated unit and end-to-end tests on Windows, macOS and Linux on every change. |
-| **Experimental** | Voice chat and the Venice character list (built from Venice's API reference, where those endpoints are marked Beta or Preview, and not yet confirmed against the live service). The macOS and Linux builds (never run by hand). The OpenAI, LM Studio and Ollama presets (built from each provider's documentation, not yet run against them). |
-| **Planned, not available** | Code-signed installers and automatic updates. Adapters for non-OpenAI-compatible APIs. A choice of voices for voice chat. A prompt library. Model-generated conversation titles. Languages other than English. |
+| **Experimental** | Voice chat and the Venice character list (built from Venice's API reference, where those endpoints are marked Beta or Preview, and not yet confirmed against the live service). The macOS and Linux builds (never run by hand). The OpenAI, LM Studio and Ollama presets (built from each provider's documentation, not yet run against them). The Android app (built and tested in CI and in a phone-sized preview, not yet run on a phone, and without passphrase encryption). |
+| **Planned, not available** | Code-signed installers and automatic updates. Published Android APKs and passphrase encryption on Android. Adapters for non-OpenAI-compatible APIs. A choice of voices for voice chat. A prompt library. Model-generated conversation titles. Languages other than English. |
 
 Planned items are intentions, not commitments, and none of them is in the current release.
 

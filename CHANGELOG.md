@@ -2,6 +2,24 @@
 
 All notable changes to NODAL are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Android (early preview).** The same interface and features on Android 8.0 and later, built with Capacitor. Conversations, attachments and keys are encrypted with a key held by the Android Keystore. Passphrase encryption is not available on Android yet, and APKs are attached to releases only once a signing key is configured; see [docs/android.md](docs/android.md).
+
+### Changed
+
+- A saved API key is bound to the address it was entered for and is never sent anywhere else. Keys saved by 0.1.0 are bound on first use.
+- An import no longer takes the proxy, auto-lock time or update check from the file, and says which providers and settings it added.
+
+### Security
+
+- A plain database found beside an encrypted one is adopted only if the vault itself records that encryption was under way.
+- Limits on scrypt cost, on what an imported ZIP may unpack to, and on the size of one stream event and one reply.
+- Exact origin checks, no developer tools in packaged builds, and the unneeded macOS executable-memory entitlement removed.
+- CI runs its checks with a read-only token, pins actions to commits, and audits every dependency.
+
 ## [0.1.0] - 2026-11-27
 
 The first public release.
@@ -34,4 +52,5 @@ The first public release.
 - English only.
 - No independent security review has been carried out.
 
+[Unreleased]: https://github.com/Nocturnxl/nodal/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/Nocturnxl/nodal/releases/tag/v0.1.0

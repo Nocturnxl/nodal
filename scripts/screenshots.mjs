@@ -9,6 +9,16 @@
 //   node scripts/screenshots.mjs
 //
 // Writes assets/screenshots/<name>-light.png and <name>-dark.png.
+//
+// With --android it photographs the Android build instead, at a phone's size,
+// in a desktop window where scripts/android-preview stands in for the phone's
+// native side (storage, keys and network). The screens are the Android build's
+// own; the phone's status and navigation bars are not shown.
+//
+//   npm run mobile:build
+//   node scripts/screenshots.mjs --android
+//
+// Writes assets/screenshots/android-<name>-light.png and -dark.png.
 import { _electron as electron } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -98,18 +108,30 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/v1`;
 
 mkdirSync(outDir, { recursive: true });
+const android = process.argv.includes('--android');
 const userData = mkdtempSync(join(tmpdir(), 'nodal-shots-'));
-const app = await electron.launch({
-  args: [root, '--force-device-scale-factor=2', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
-  env: { ...process.env, NODAL_USER_DATA: userData },
-});
+const app = await electron.launch(
+  android
+    ? { args: [join(root, 'scripts/android-preview/main.cjs'), '--force-device-scale-factor=2'], env: { ...process.env, NODAL_PREVIEW_DATA: userData } }
+    : {
+        args: [root, '--force-device-scale-factor=2', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+        env: { ...process.env, NODAL_USER_DATA: userData },
+      },
+);
 const page = await app.firstWindow();
-await page.waitForLoadState('domcontentloaded');
+// The Android build sets up window.nodal once its database has opened.
+const loaded = async () => {
+  await page.waitForLoadState('domcontentloaded');
+  if (android) await page.waitForFunction(() => window.nodal);
+};
+await loaded();
 
 const theme = async (name) => {
   await page.evaluate((t) => window.nodal.settings.set({ theme: t }), name);
+  // The Android build saves its database a moment after a change.
+  if (android) await page.waitForTimeout(2000);
   await page.reload();
-  await page.waitForLoadState('domcontentloaded');
+  await loaded();
 };
 const settle = () =>
   page.evaluate(() =>
@@ -123,20 +145,23 @@ const settle = () =>
 const shot = async (name, mode) => {
   await settle();
   await page.mouse.move(2, 2);
-  await page.screenshot({ path: join(outDir, `${name}-${mode}.png`) });
-  console.log(`${name}-${mode}.png`);
+  const file = `${android ? 'android-' : ''}${name}-${mode}.png`;
+  await page.screenshot({ path: join(outDir, file) });
+  console.log(file);
 };
 const composer = () => page.getByRole('textbox', { name: 'Message', exact: true });
 const say = async (text) => {
   await composer().fill(text);
-  await composer().press('Enter');
+  // On Android, Enter is a new line and the Send button sends.
+  if (android) await page.locator('button[title^="Send"]').click();
+  else await composer().press('Enter');
   await page.locator('[data-role="assistant"][data-finish="stop"]').last().waitFor();
   await page.locator('[data-role="assistant"]').last().locator('[data-finish="stop"], :scope').first().waitFor();
 };
 
 try {
   // First run: the welcome screen, before any provider exists.
-  for (const mode of ['light', 'dark']) {
+  for (const mode of android ? [] : ['light', 'dark']) {
     await theme(mode);
     await page.getByRole('heading', { name: 'Welcome to NODAL' }).waitFor();
     await shot('welcome', mode);
@@ -154,13 +179,49 @@ try {
     },
     { base, key: KEY },
   );
+  if (android) await page.waitForTimeout(2000);
   await page.reload();
-  await page.locator('[data-conversation-id]', { hasText: 'Binary search' }).click();
+  await loaded();
+  // On a phone the conversation list is a drawer, opened from the menu button.
+  const open = async (title) => {
+    if (android) await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await page.locator('[data-conversation-id]', { hasText: title }).click();
+  };
+  await open('Binary search');
   await say('Explain how binary search works, with a short Python example.');
-  await page.locator('[data-conversation-id]', { hasText: 'Two trains' }).click();
+  await open('Two trains');
   await say('Two trains leave stations 300 km apart and travel toward each other at 60 km/h and 90 km/h. When and where do they meet?');
 
-  for (const mode of ['light', 'dark']) {
+  for (const mode of android ? ['light', 'dark'] : []) {
+    await theme(mode);
+    const back = () => page.evaluate(() => window.dispatchEvent(new Event('nodal:back', { cancelable: true })));
+
+    await open('Binary search');
+    await page.locator('[data-role="assistant"]').last().waitFor();
+    await page.locator('[data-role="user"]').first().scrollIntoViewIfNeeded();
+    await shot('chat', mode);
+
+    await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await page.locator('[data-conversation-id]').first().waitFor();
+    await shot('conversations', mode);
+    await back();
+
+    await page.getByRole('button', { name: /^Show inspector/ }).click();
+    await page.getByRole('button', { name: /^Hide inspector/ }).waitFor();
+    await shot('controls', mode);
+    await back();
+
+    await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await page.getByRole('button', { name: /^Settings/ }).click();
+    await page.getByRole('button', { name: 'Security', exact: true }).click();
+    await page.getByRole('heading', { name: 'Encryption on this device' }).waitFor();
+    // Picking a section scrolls the tab strip; bring back the close button.
+    await page.getByRole('navigation', { name: 'Settings sections' }).evaluate((nav) => nav.scrollTo(0, 0));
+    await shot('security', mode);
+    await page.keyboard.press('Escape');
+  }
+
+  for (const mode of android ? [] : ['light', 'dark']) {
     await theme(mode);
 
     await page.locator('[data-conversation-id]', { hasText: 'Binary search' }).click();
