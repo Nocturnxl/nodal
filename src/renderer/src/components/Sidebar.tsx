@@ -10,6 +10,7 @@ function Item({ c }: { c: ConversationListItem }) {
   const active = useStore((s) => s.currentId === c.id);
   const streaming = useStore((s) => !!s.streams[c.id]);
   const select = useStore((s) => s.select);
+  const setNavOpen = useLayout((s) => s.setNavOpen);
   const patch = useStore((s) => s.patchConversation);
   const remove = useStore((s) => s.removeConversation);
   const [renaming, setRenaming] = useState(false);
@@ -56,7 +57,12 @@ function Item({ c }: { c: ConversationListItem }) {
         />
       ) : (
         <>
-          <button type="button" className="block w-full px-2.5 py-1.5 text-left" onClick={() => void select(c.id)} onDoubleClick={() => setRenaming(true)} aria-current={active}>
+          <button type="button" className="block w-full px-2.5 py-1.5 text-left" onClick={() => {
+              // On a phone the list is a drawer: picking a conversation closes it.
+              setNavOpen(false);
+              void select(c.id);
+            }}
+            onDoubleClick={() => setRenaming(true)} aria-current={active}>
             <span className="flex items-center gap-1.5">
               {c.pinned && <Pin size={11} className="shrink-0 text-accent" />}
               <span className="min-w-0 flex-1 truncate">{c.title}</span>

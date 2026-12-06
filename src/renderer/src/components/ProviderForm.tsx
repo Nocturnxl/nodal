@@ -33,6 +33,15 @@ function isPlainHttpNonLocal(url: string): boolean {
   }
 }
 
+function isLocalhost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Add or edit a provider and connect it: save the config, store the key
  * (main validates it with an authenticated call first) and fetch the models.
@@ -151,6 +160,12 @@ export function ProviderForm({
           />
         </label>
       </div>
+
+      {isAndroid && isLocalhost(form.baseUrl) && (
+        <p className="text-[12.5px] text-muted">
+          On a phone, localhost is the phone itself. For a server on your computer, put the computer's network address here instead, such as http://192.168.1.20:1234/v1.
+        </p>
+      )}
 
       {(needsLanConfirm || (isPlainHttpNonLocal(form.baseUrl) && form.allowInsecureHttp)) && (
         <label className="flex items-start gap-2 rounded-md bg-warn-soft p-2.5 text-[12.5px] text-warn">

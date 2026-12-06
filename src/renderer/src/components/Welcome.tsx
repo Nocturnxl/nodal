@@ -22,7 +22,7 @@ export function PresetList({ onPick }: { onPick(p: Preset): void }) {
         >
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{p.label}</span>
-            <span className="block truncate text-[12.5px] text-muted">{p.blurb}</span>
+            <span className="block truncate text-[12.5px] text-muted">{isAndroid && p.config.baseUrl.includes('://localhost') ? 'Local server on your computer' : p.blurb}</span>
           </span>
           <span className="hidden font-mono text-[11.5px] text-faint sm:block">{p.config.baseUrl.replace(/^https?:\/\//, '') || 'your endpoint'}</span>
           <ChevronRight size={15} className="text-faint" />

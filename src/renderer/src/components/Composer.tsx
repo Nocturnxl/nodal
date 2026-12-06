@@ -254,7 +254,7 @@ export function Composer({ conversation, model, providerName }: { conversation: 
             <button
               type="button"
               aria-label="Send"
-              title="Send (Enter)"
+              title={isAndroid ? 'Send' : 'Send (Enter)'}
               disabled={!draft.trim() && pending.length === 0}
               onClick={() => void submit()}
               className="brand-bright flex h-8 w-8 items-center justify-center rounded-full text-white shadow-sm hover:brightness-110 disabled:bg-hover disabled:bg-none disabled:text-faint disabled:shadow-none"
