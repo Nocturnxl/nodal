@@ -18,6 +18,12 @@ import type { Db } from './index';
 
 export const MODEL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Never taken from an imported file: a proxy routes every request, the
+ * auto-lock time and the update check change how the app protects itself.
+ */
+const NOT_IMPORTED = new Set<string>(['proxy', 'autoLockMinutes', 'updateCheck']);
+
 type Row = Record<string, unknown>;
 
 function json<T>(v: unknown, fallback: T): T {
@@ -519,11 +525,19 @@ export class Store {
     return true;
   }
 
-  importSettings(values: Record<string, unknown>): void {
+  /**
+   * Fills in settings from an export that the user has never changed here.
+   * Returns the ones it added. Settings that route traffic or loosen
+   * protection are never taken from a file.
+   */
+  importSettings(values: Record<string, unknown>): (keyof Settings)[] {
+    const added: (keyof Settings)[] = [];
     for (const [k, v] of Object.entries(values)) {
-      if (!(k in DEFAULT_SETTINGS) || v === undefined) continue;
-      this.db.prepare('INSERT INTO settings (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO NOTHING').run(k, JSON.stringify(v));
+      if (!(k in DEFAULT_SETTINGS) || v === undefined || NOT_IMPORTED.has(k)) continue;
+      const r = this.db.prepare('INSERT INTO settings (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO NOTHING').run(k, JSON.stringify(v));
+      if (r.changes) added.push(k as keyof Settings);
     }
+    return added;
   }
 
   /** Settings the user has actually changed (what a full export carries). */

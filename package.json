@@ -87,6 +87,7 @@
     "zustand": "5.1.0"
   },
   "overrides": {
-    "katex": "$katex"
+    "katex": "$katex",
+    "tar": "^8.1.3"
   }
 }

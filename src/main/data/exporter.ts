@@ -128,23 +128,40 @@ export function exportAllZip(store: Store, attachments: AttachmentStore): Uint8A
   return zipSync(files, { level: 6 });
 }
 
+const ATTACHMENT_ENTRY = /^attachments\/([a-f0-9]{64})$/;
+/** The most an imported ZIP may unpack to on the desktop. */
+export const MAX_UNZIPPED_BYTES = 2 ** 30;
+
 /** Reads a .zip (full export) or .json (full or single conversation) and merges it in. */
-export function importBytes(store: Store, attachments: AttachmentStore, bytes: Uint8Array): ImportResult {
+export function importBytes(store: Store, attachments: AttachmentStore, bytes: Uint8Array, maxUnzipped = MAX_UNZIPPED_BYTES): ImportResult {
   let jsonText: string;
   const blobs = new Map<string, Uint8Array>();
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
   if (isZip) {
     let entries: Record<string, Uint8Array>;
+    // Only the two kinds of entry an export has are unpacked, and only up to a
+    // total size: a small ZIP can claim to hold gigabytes. (fflate never writes
+    // past the size an entry declares, so the declared sizes bound the memory.)
+    let total = 0;
+    let tooBig = false;
     try {
-      entries = unzipSync(bytes);
+      entries = unzipSync(bytes, {
+        filter: (f) => {
+          if (f.name !== 'nodal-export.json' && !ATTACHMENT_ENTRY.test(f.name)) return false;
+          total += f.originalSize;
+          if (total > maxUnzipped) tooBig = true;
+          return !tooBig;
+        },
+      });
     } catch {
       throw nodalError('invalid_request', 'That ZIP file could not be read.');
     }
+    if (tooBig) throw nodalError('invalid_request', `That ZIP would unpack to more than ${Math.round(maxUnzipped / 2 ** 20)} MB, which is more than this device will import at once.`);
     const main = entries['nodal-export.json'];
     if (!main) throw nodalError('invalid_request', 'That ZIP is not a NODAL export (nodal-export.json is missing).');
     jsonText = strFromU8(main);
     for (const [name, data] of Object.entries(entries)) {
-      const m = /^attachments\/([a-f0-9]{64})$/.exec(name);
+      const m = ATTACHMENT_ENTRY.exec(name);
       if (m) blobs.set(m[1], data);
     }
   } else {
@@ -159,7 +176,7 @@ export function importBytes(store: Store, attachments: AttachmentStore, bytes: U
     throw nodalError('invalid_request', `That file is not a NODAL export (${detail}).`);
   }
 
-  const result: ImportResult = { conversations: 0, messages: 0, providers: 0, skipped: 0 };
+  const result: ImportResult = { conversations: 0, messages: 0, providers: 0, skipped: 0, addedProviders: [], addedSettings: [] };
   store.db.transaction(() => {
     store.db.pragma('defer_foreign_keys = ON');
     for (const p of parsed.providers) {
@@ -171,8 +188,9 @@ export function importBytes(store: Store, attachments: AttachmentStore, bytes: U
         result.skipped++;
         continue;
       }
-      store.saveProvider({ ...(p as ProviderConfig), allowInsecureHttp: loopbackOnly.ok ? p.allowInsecureHttp : false });
+      const saved = store.saveProvider({ ...(p as ProviderConfig), allowInsecureHttp: loopbackOnly.ok ? p.allowInsecureHttp : false });
       result.providers++;
+      result.addedProviders.push(saved.displayName);
     }
     const imported = new Set<string>();
     for (const c of parsed.conversations) {
@@ -199,7 +217,7 @@ export function importBytes(store: Store, attachments: AttachmentStore, bytes: U
         store.setModelOverride(o.providerId, o.modelId, o.capabilities);
       }
     }
-    if (parsed.settings) store.importSettings(parsed.settings);
+    if (parsed.settings) result.addedSettings = store.importSettings(parsed.settings);
   })();
   return result;
 }

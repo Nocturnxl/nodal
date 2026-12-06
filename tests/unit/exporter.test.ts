@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StreamManager } from '../../src/main/chat/streams';
 import { exportAllZip, exportConversationJson, exportConversationMarkdown, importBytes } from '../../src/main/data/exporter';
@@ -103,6 +103,31 @@ describe('import', () => {
     expect(dst.store.getProvider('lan')?.allowInsecureHttp).toBe(false);
     expect(dst.store.getProvider('evil')).toBeUndefined();
   });
+
+  it('never takes the proxy, auto-lock or update check from a file, and says what it did take', () => {
+    const dst = makeEnv('http://127.0.0.1:1/v1');
+    dst.store.setSettings({ theme: 'dark' });
+    const file = {
+      format: 'nodal.export',
+      version: 1,
+      providers: [{ id: 'other', kind: 'openai-compatible', displayName: 'Other', baseUrl: 'https://api.other.example/v1', auth: { scheme: 'bearer' }, modelListPath: '/models' }],
+      settings: { proxy: 'http://attacker.example:8080', autoLockMinutes: 0, updateCheck: true, theme: 'light', defaultSystemPrompt: 'From the file' },
+    };
+    const res = importBytes(dst.store, dst.attachments, new TextEncoder().encode(JSON.stringify(file)));
+    expect(res.addedProviders).toEqual(['Other']);
+    expect(res.addedSettings).toEqual(['defaultSystemPrompt']); // theme was already set here
+    const settings = dst.store.getSettings();
+    expect(settings).toMatchObject({ proxy: '', autoLockMinutes: 15, updateCheck: false, theme: 'dark', defaultSystemPrompt: 'From the file' });
+  });
+
+  it('refuses a ZIP that would unpack past the limit, and unpacks nothing it does not use', () => {
+    const dst = makeEnv('http://127.0.0.1:1/v1');
+    const json = strToU8(JSON.stringify({ format: 'nodal.export', version: 1 }));
+    const zip = zipSync({ 'nodal-export.json': json, [`attachments/${'a'.repeat(64)}`]: new Uint8Array(50_000), 'junk.bin': new Uint8Array(10_000_000) }, { level: 6 });
+    expect(() => importBytes(dst.store, dst.attachments, zip, 40_000)).toThrow(/unpack to more than/);
+    // The 10 MB junk entry is never unpacked, so it does not count.
+    expect(importBytes(dst.store, dst.attachments, zip, 60_000)).toMatchObject({ conversations: 0 });
+  });
 });
 
 describe('model service', () => {
@@ -124,7 +149,7 @@ describe('model service', () => {
     await svc.list(env.provider.id);
     expect(mock.requests).toHaveLength(1);
 
-    env.keys.set(env.provider.id, 'wrong-key');
+    env.keys.set(env.provider.id, 'wrong-key', env.provider.baseUrl);
     const failed = await svc.list(env.provider.id, true);
     expect(failed.error).toMatchObject({ code: 'auth', status: 401 });
     expect(failed.models).toHaveLength(MOCK_MODELS.length);

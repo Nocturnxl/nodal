@@ -61,7 +61,9 @@ export async function openSealedExport(bytes: Uint8Array, passphrase: string): P
   const p = bytes[at + 5];
   at += 6;
   // Refuse absurd costs from a crafted file before spending memory on them.
-  if (N < 1 << 10 || N > 1 << 22 || (N & (N - 1)) !== 0 || r < 1 || r > 32 || p < 1 || p > 16) return null;
+  // scrypt needs about 128 * N * r bytes. A phone gets a lower ceiling than the
+  // desktop (256 MiB, twice what NODAL's own exports need).
+  if (N < 1 << 10 || N > 1 << 22 || (N & (N - 1)) !== 0 || r < 1 || r > 32 || p < 1 || p > 16 || 128 * N * r > 1 << 28) return null;
   const salt = bytes.subarray(at, (at += 16));
   const nonce = bytes.subarray(at, (at += 12));
   const tag = bytes.subarray(at, (at += 16));

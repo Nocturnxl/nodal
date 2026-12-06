@@ -318,6 +318,10 @@ export interface ImportResult {
   messages: number;
   providers: number;
   skipped: number;
+  /** Names of the providers the file added, so the user can see what now has an address in NODAL. */
+  addedProviders: string[];
+  /** Settings the file filled in (ones never changed here before). */
+  addedSettings: (keyof Settings)[];
 }
 
 /** A passphrase-protected export was chosen: ask for its passphrase and call import again with the token. */

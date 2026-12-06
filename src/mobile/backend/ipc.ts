@@ -13,6 +13,8 @@ function safeName(title: string): string {
 }
 
 const MAX_IMPORT = 512 * 1024 * 1024;
+/** A ZIP can claim to unpack to far more than it weighs; a phone takes less than the desktop. */
+const MAX_UNZIPPED_ON_PHONE = 256 * 1024 * 1024;
 
 /**
  * The Android counterparts of src/main/ipc/data.ts: settings, export and
@@ -52,7 +54,7 @@ export function registerMobileDataIpc(ctx: AppContext, log: MobileLogger, info: 
       const zip = await openSealedExport(pending.bytes, unlock.passphrase);
       if (!zip) throw nodalError('invalid_request', 'That passphrase does not open this export.');
       pending = null;
-      return importBytes(store, attachments, zip);
+      return importBytes(store, attachments, zip, MAX_UNZIPPED_ON_PHONE);
     }
     // Android does not know .nodalx, so the picker offers every file and the content decides.
     const res = await NodalNative.openDocument({ mimes: ['application/zip', 'application/json', 'application/octet-stream', '*/*'] });
@@ -64,7 +66,7 @@ export function registerMobileDataIpc(ctx: AppContext, log: MobileLogger, info: 
       return { locked: true as const, token: pending.token };
     }
     pending = null;
-    return importBytes(store, attachments, bytes);
+    return importBytes(store, attachments, bytes, MAX_UNZIPPED_ON_PHONE);
   });
 
   handle(ctx, CH.attachmentAdd, schemas.attachmentAdd, ({ mime, data }) => attachments.add(mime, data));

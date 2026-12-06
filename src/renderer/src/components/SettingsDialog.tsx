@@ -3,6 +3,7 @@ import { Dialog } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import type { Preset } from '@shared/presets';
 import type { AppInfo, KeyCheck, ProviderConfig } from '@shared/types';
+import { importSummary } from '../lib/importSummary';
 import { parseIpcError, nodal } from '../lib/ipc';
 import { isAndroid } from '../lib/platform';
 import { relativeTime } from '../lib/tree';
@@ -379,7 +380,7 @@ function Data() {
             await refresh();
             toast({
               kind: 'success',
-              title: `Imported ${r.conversations} conversation${r.conversations === 1 ? '' : 's'} and ${r.messages} messages${r.skipped ? `; ${r.skipped} skipped` : ''}`,
+              title: importSummary(r),
             });
           }}
         />

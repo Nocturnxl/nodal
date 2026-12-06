@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { PRESETS, type Preset } from '@shared/presets';
 import type { KeyCheck, ProviderConfig } from '@shared/types';
+import { importSummary } from '../lib/importSummary';
 import { isAndroid } from '../lib/platform';
 import { formatTokens } from '../lib/tree';
 import { useStore } from '../store';
@@ -63,7 +64,7 @@ export function Welcome() {
                   try {
                     await s.refreshProviders();
                     await s.refreshConversations();
-                    s.toast({ kind: 'success', title: `Imported ${r.conversations} conversation${r.conversations === 1 ? '' : 's'}. Keys are never exported, so re-enter them in Settings.` });
+                    s.toast({ kind: 'success', title: `${importSummary(r)} Keys are never exported, so re-enter them in Settings.` });
                     if (useStore.getState().providers.length) {
                       setWelcome(false);
                       const first = useStore.getState().conversations[0];

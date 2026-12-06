@@ -49,16 +49,16 @@ export class MobileKeyStore implements KeyStoreApi {
     });
   }
 
-  set(providerId: string, key: string): void {
+  set(providerId: string, key: string, baseUrl: string): void {
     if (!this.availability.available) throw nodalError('blocked', this.availability.reason ?? 'Key storage is unavailable.');
-    const provider = this.store.getProvider(providerId);
-    if (!provider) throw nodalError('invalid_request', 'That provider no longer exists.');
-    const host = new URL(provider.baseUrl).host;
+    if (!this.store.getProvider(providerId)) throw nodalError('invalid_request', 'That provider no longer exists.');
+    const host = new URL(baseUrl).host;
     this.known.set(providerId, { host, last4: key.length >= 12 ? key.slice(-4) : undefined });
     this.queue('save', () => NodalNative.keysSet({ providerId, host, key }));
   }
 
-  get(providerId: string): string | undefined {
+  // The plugin checks the destination itself, so the address is not needed here.
+  get(providerId: string, _baseUrl?: string): string | undefined {
     return this.known.has(providerId) ? `${KEY_REF}${providerId}` : undefined;
   }
 
