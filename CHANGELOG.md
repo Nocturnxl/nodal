@@ -18,7 +18,7 @@ All notable changes to NODAL are recorded here. The format follows [Keep a Chang
 - A plain database found beside an encrypted one is adopted only if the vault itself records that encryption was under way.
 - Limits on scrypt cost, on what an imported ZIP may unpack to, and on the size of one stream event and one reply.
 - Exact origin checks, no developer tools in packaged builds, and the unneeded macOS executable-memory entitlement removed.
-- CI runs its checks with a read-only token, pins actions to commits, and audits every dependency.
+- CI runs its checks with a read-only token, pins actions to commits, and audits every dependency, including the bundled interface packages.
 
 ## [0.1.0] - 2026-11-27
 

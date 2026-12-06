@@ -53,8 +53,9 @@ jobs:
       - run: npm test
       # The whole tree: the interface's packages (React, react-markdown, KaTeX,
       # highlight.js) are dev dependencies because they are bundled, but they
-      # ship inside the app all the same.
-      - run: npm audit --audit-level=high
+      # ship inside the app all the same. scripts/audit.mjs says what it lets
+      # through and why.
+      - run: node scripts/audit.mjs
       # End-to-end tests drive the built app against the local mock provider.
       # The app stores keys only in a real keyring, so the Linux run needs one:
       # a D-Bus session with gnome-keyring unlocked, inside a virtual display.
