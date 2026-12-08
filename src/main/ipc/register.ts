@@ -8,11 +8,11 @@ import type { Store } from '../db/store';
 import type { Logger } from '../log';
 import type { ModelService } from '../models';
 import { toNormalized } from '../net/errors';
-import type { KeyStore } from '../secrets/keystore';
+import type { KeyStoreLike } from '../secrets/keystore';
 
 export interface AppContext {
   store: Store;
-  keys: KeyStore;
+  keys: KeyStoreLike;
   attachments: AttachmentStore;
   streams: StreamManager;
   models: ModelService;

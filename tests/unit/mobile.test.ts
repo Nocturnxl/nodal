@@ -50,7 +50,7 @@ describe('mobile database', () => {
     const user = add(store, 'u1', conv.id, null, 'user', 'Which tomatoes grow best in shade?');
     add(store, 'a1', conv.id, user.id, 'assistant', 'Cherry varieties cope best.');
     expect(store.listMessages(conv.id).map((m) => m.id)).toEqual(['u1', 'a1']);
-    expect(store.pathTo('a1').map((m) => m.id)).toEqual(['u1', 'a1']);
+    expect(store.pathTo(conv.id, 'a1').map((m) => m.id)).toEqual(['u1', 'a1']);
   });
 
   it('finds messages with full-text search (FTS5)', () => {

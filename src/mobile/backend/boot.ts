@@ -101,7 +101,7 @@ export async function bootBackend(): Promise<void> {
 
   const ctx: AppContext = {
     store,
-    keys: asKeys,
+    keys,
     attachments: asAttachments,
     streams,
     models: new ModelService(store, asKeys, http, timeouts),

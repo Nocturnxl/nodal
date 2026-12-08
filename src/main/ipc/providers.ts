@@ -10,7 +10,7 @@ export function registerProviderIpc(ctx: AppContext): void {
 
   handle(ctx, CH.providersList, schemas.none, () => store.listProviders());
 
-  handle(ctx, CH.providersSave, schemas.providerSave, (input) => {
+  handle(ctx, CH.providersSave, schemas.providerSave, async (input) => {
     const baseUrl = input.baseUrl.replace(/\/+$/, '');
     const verdict = checkBaseUrl(baseUrl, input.allowInsecureHttp);
     if (!verdict.ok) {
@@ -23,15 +23,15 @@ export function registerProviderIpc(ctx: AppContext): void {
     if (input.id && !existing) throw nodalError('invalid_request', 'That provider no longer exists.');
     // A stored key was entered for one origin. Pointing the provider at a
     // different one must not silently send that key there.
-    if (existing && new URL(existing.baseUrl).origin !== verdict.url!.origin) keys.clear(existing.id);
+    if (existing && new URL(existing.baseUrl).origin !== verdict.url!.origin) await keys.clear(existing.id);
     const path = input.modelListPath ? (input.modelListPath.startsWith('/') ? input.modelListPath : `/${input.modelListPath}`) : '/models';
     const saved = store.saveProvider({ ...(input as Omit<ProviderConfig, 'id'> & { id?: string }), baseUrl, modelListPath: path });
     return { providers: store.listProviders(), saved };
   });
 
-  handle(ctx, CH.providersDelete, schemas.providerDelete, ({ id }) => {
+  handle(ctx, CH.providersDelete, schemas.providerDelete, async ({ id }) => {
     store.deleteProvider(id); // throws while conversations still use it
-    keys.clear(id); // deleting a provider deletes its ciphertext
+    await keys.clear(id); // deleting a provider deletes its ciphertext
     return store.listProviders();
   });
 
@@ -59,13 +59,15 @@ export function registerProviderIpc(ctx: AppContext): void {
     const check = await models.validate(providerId, trimmed);
     // The key is kept only once it validates, unless the user chose "Save anyway".
     if (check.ok || saveAnyway) {
-      keys.set(providerId, trimmed, provider.baseUrl);
+      await keys.set(providerId, trimmed, provider.baseUrl);
       return { ...check, saved: true };
     }
     return { ...check, saved: false };
   });
 
-  handle(ctx, CH.keysClear, schemas.providerId, ({ providerId }) => keys.clear(providerId));
+  handle(ctx, CH.keysClear, schemas.providerId, async ({ providerId }) => {
+    await keys.clear(providerId);
+  });
   handle(ctx, CH.keysStatus, schemas.providerId, ({ providerId }) => keys.status(providerId));
   handle(ctx, CH.keysStore, schemas.none, () => keys.storeStatus());
 

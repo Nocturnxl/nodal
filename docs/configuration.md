@@ -23,7 +23,7 @@ Each provider has:
 | Base URL | The address of the API. Every request goes to this address and nowhere else. |
 | API key | Stored encrypted by the operating system. Shown afterwards only as its last four characters. |
 | Model list path | Where the list of models is served, relative to the base URL. `/models` unless your endpoint differs. |
-| Extra headers | Additional HTTP headers to send with every request, one per line as `Name: value`. For gateways that need them. |
+| Extra headers | Additional HTTP headers to send with every request, one per line as `Name: value`. For gateways that need them. Exports keep the names but leave out the values, so enter the values again after an import. |
 | Manual model IDs | Models to offer that the endpoint's list does not include. |
 
 Changing a provider's host deletes its stored key. Deleting a provider that conversations still use lets you move those conversations to another provider first.

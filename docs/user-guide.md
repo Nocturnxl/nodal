@@ -118,7 +118,7 @@ The search box above the conversation list searches titles and the full text of 
 ## Export and import
 
 - **One conversation:** the download button in the header saves it as Markdown. *Settings → Data → Export this conversation* offers Markdown (the thread you see) or JSON (every branch).
-- **Everything:** *Settings → Data → Export ZIP* writes all conversations, attached images, settings and provider configuration to one file. **API keys are never exported.**
+- **Everything:** *Settings → Data → Export ZIP* writes all conversations, attached images, settings and provider configuration to one file. **API keys are never exported**, and neither are the values of extra headers; their names are, so you can fill them in again.
 - **Encrypted export** writes the same content to a `.nodalx` file protected by a passphrase you choose for that file.
 - **Import** (*Settings → Data*, or *Restore from an export* on the welcome screen) merges an export into this installation. Items already present are skipped, so importing twice does no harm. An encrypted export asks for its passphrase.
 

@@ -166,22 +166,22 @@ export class StreamManager {
         if (!conv.activeLeafId && conv.title === 'New chat') title = titleFrom(req.text);
         userMessage = store.insertMessage(user(conv.activeLeafId, content));
         assistant = store.insertMessage(blank(userMessage.id));
-        path = store.pathTo(userMessage.id);
+        path = store.pathTo(conv.id, userMessage.id);
       } else if (req.mode === 'edit') {
         const orig = owned(req.messageId, 'user');
         const content: ContentPart[] = [{ type: 'text', text: req.text }, ...orig.content.filter((p) => p.type === 'image')];
         userMessage = store.insertMessage(user(orig.parentId, content));
         assistant = store.insertMessage(blank(userMessage.id));
-        path = store.pathTo(userMessage.id);
+        path = store.pathTo(conv.id, userMessage.id);
       } else if (req.mode === 'regenerate') {
         const orig = owned(req.messageId, 'assistant');
         assistant = store.insertMessage(blank(orig.parentId));
-        path = store.pathTo(orig.parentId);
+        path = store.pathTo(conv.id, orig.parentId);
       } else {
         const orig = owned(req.messageId, 'assistant');
         store.updateMessage(orig.id, { finishReason: null, error: null, providerId: conv.providerId, modelId: conv.modelId }, false);
         assistant = store.getMessage(orig.id)!;
-        path = store.pathTo(orig.id);
+        path = store.pathTo(conv.id, orig.id);
         if (textOf(orig.content).trim()) {
           path.push({ ...user(orig.id, [{ type: 'text', text: CONTINUE_PROMPT }]), createdAt: Date.now() });
         } else {

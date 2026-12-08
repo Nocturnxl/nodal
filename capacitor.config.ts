@@ -4,6 +4,9 @@ const config: CapacitorConfig = {
   appId: 'app.nodal',
   appName: 'NODAL',
   webDir: 'out/mobile',
+  // Capacitor's default logs every plugin call with its arguments in debug
+  // builds, and keysSet's arguments include the API key. NODAL has its own log.
+  loggingBehavior: 'none',
   android: {
     // The WebView only loads the app's own files; providers are reached through the native plugin.
     allowMixedContent: false,

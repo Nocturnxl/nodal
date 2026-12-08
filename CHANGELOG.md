@@ -13,8 +13,17 @@ All notable changes to NODAL are recorded here. The format follows [Keep a Chang
 - A saved API key is bound to the address it was entered for and is never sent anywhere else. Keys saved by 0.1.0 are bound on first use.
 - An import no longer takes the proxy, auto-lock time or update check from the file, and says which providers and settings it added.
 
+### Fixed
+
+- Scrolling up through a reply while it streams no longer snaps back to the bottom on touch screens.
+- Copy works on Android, reply actions show on touch screens, a long code block keeps its Copy button in view, and replies have a Copy conversation button.
+
 ### Security
 
+- Android builds turn off Capacitor's own logging, which in debug builds wrote each plugin call's arguments, including a newly entered API key, to the system log.
+- An imported conversation whose messages point into another conversation, reuse an existing message ID or form a cycle is skipped, and a thread is only ever read from its own conversation's messages.
+- Exports leave out the values of extra headers.
+- On Android, a body read that times out cancels the request, and a key is shown as saved or removed only once the change is stored.
 - A plain database found beside an encrypted one is adopted only if the vault itself records that encryption was under way.
 - Limits on scrypt cost, on what an imported ZIP may unpack to, and on the size of one stream event and one reply.
 - Exact origin checks, no developer tools in packaged builds, and the unneeded macOS executable-memory entitlement removed.

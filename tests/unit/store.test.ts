@@ -131,8 +131,8 @@ describe('conversations and messages', () => {
     const a1 = msg(store, c.id, u1.id, 'assistant', 'first answer');
     const u2 = msg(store, c.id, a1.id, 'user', 'follow up');
     const u2b = msg(store, c.id, a1.id, 'user', 'edited follow up');
-    expect(store.pathTo(u2.id).map((m) => m.id)).toEqual([u1.id, a1.id, u2.id]);
-    expect(store.pathTo(u2b.id).map((m) => m.id)).toEqual([u1.id, a1.id, u2b.id]);
+    expect(store.pathTo(c.id, u2.id).map((m) => m.id)).toEqual([u1.id, a1.id, u2.id]);
+    expect(store.pathTo(c.id, u2b.id).map((m) => m.id)).toEqual([u1.id, a1.id, u2b.id]);
     expect(store.listMessages(c.id)).toHaveLength(4);
     expect(() => store.updateConversation(c.id, { activeLeafId: 'not-a-message' })).toThrow();
     store.db.close();
@@ -217,15 +217,39 @@ describe('conversations and messages', () => {
     store.db.transaction(() => {
       for (let i = 0; i < 1500; i++) parent = msg(store, c.id, parent, i % 2 ? 'assistant' : 'user', `t${i}`).id;
     })();
-    const path = store.pathTo(parent);
+    const path = store.pathTo(c.id, parent);
     expect(path).toHaveLength(1500);
     expect(textOfFirstAndLast(path)).toEqual(['t0', 't1499']);
-    expect(store.pathTo(null)).toEqual([]);
-    expect(store.pathTo('missing')).toEqual([]);
+    expect(store.pathTo(c.id, null)).toEqual([]);
+    expect(store.pathTo(c.id, 'missing')).toEqual([]);
     // A corrupt import could make a message its own ancestor.
     store.db.prepare('UPDATE messages SET parent_id = ? WHERE id = ?').run(parent, path[0].id);
-    expect(store.pathTo(parent).length).toBeLessThanOrEqual(1500);
+    expect(store.pathTo(c.id, parent).length).toBeLessThanOrEqual(1500);
     store.db.close();
+  });
+
+  it('keeps a thread inside its own conversation', () => {
+    const { store, provider } = fresh();
+    const a = store.createConversation({ providerId: provider.id, modelId: 'm' });
+    const b = store.createConversation({ providerId: provider.id, modelId: 'm' });
+    const secret = msg(store, a.id, null, 'user', 'from a');
+    // A message of b whose parent points into a, as a crafted import could make it.
+    const stray = msg(store, b.id, secret.id, 'user', 'from b');
+    expect(store.pathTo(b.id, stray.id).map((m) => m.id)).toEqual([stray.id]);
+    expect(store.pathTo(b.id, secret.id)).toEqual([]);
+    expect(store.pathTo(a.id, secret.id).map((m) => m.id)).toEqual([secret.id]);
+    store.db.close();
+  });
+
+  it('stops a parent cycle after as many steps as the conversation has messages', () => {
+    const { store, provider } = fresh();
+    const c = store.createConversation({ providerId: provider.id, modelId: 'm' });
+    const x = msg(store, c.id, null, 'user', 'x');
+    const y = msg(store, c.id, x.id, 'assistant', 'y');
+    store.db.prepare('UPDATE messages SET parent_id = ? WHERE id = ?').run(y.id, x.id);
+    const rows = store.db.prepare('SELECT COUNT(*) AS n FROM messages').get() as { n: number };
+    expect(rows.n).toBe(2);
+    expect(store.pathTo(c.id, y.id).map((m) => m.id).sort()).toEqual([x.id, y.id].sort());
   });
 
   it('hides archived conversations unless asked, and sorts pinned first', () => {

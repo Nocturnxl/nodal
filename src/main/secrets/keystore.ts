@@ -41,7 +41,20 @@ export function keyOrigin(baseUrl: string): string {
  * database, so without this, anyone able to edit the data folder could point
  * an existing provider at their own server and collect its key.
  */
-export class KeyStore {
+/**
+ * What the IPC handlers need from a key store. Android's key changes finish in
+ * the native plugin, so there `set` and `clear` return a promise that settles
+ * only once the change is saved (or rejects if it could not be).
+ */
+export interface KeyStoreLike {
+  storeStatus(): KeyStoreStatus;
+  set(providerId: string, key: string, baseUrl: string): void | Promise<void>;
+  get(providerId: string, baseUrl: string): string | undefined;
+  clear(providerId: string): void | Promise<void>;
+  status(providerId: string): KeyStatus;
+}
+
+export class KeyStore implements KeyStoreLike {
   constructor(
     private readonly file: string,
     private readonly safe: SafeStorageLike,
