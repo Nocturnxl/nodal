@@ -20,6 +20,18 @@ describe('SseParser', () => {
     expect(p.feed('data: tail')).toEqual([]);
     expect(p.end()).toEqual(['tail']);
   });
+
+  it('stops a stream whose line or event grows past the limit', () => {
+    const line = new SseParser(1000);
+    expect(() => line.feed('data: ' + 'x'.repeat(2000))).toThrow(/stopped reading/);
+    const event = new SseParser(1000);
+    expect(() => {
+      for (let i = 0; i < 20; i++) event.feed('data: ' + 'y'.repeat(100) + '\n');
+    }).toThrow(/stopped reading/);
+    // Many events that are each small are fine.
+    const ok = new SseParser(1000);
+    for (let i = 0; i < 100; i++) expect(ok.feed('data: ' + 'z'.repeat(100) + '\n\n')).toHaveLength(1);
+  });
 });
 
 describe('ThinkTagParser', () => {

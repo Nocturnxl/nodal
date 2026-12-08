@@ -57,6 +57,7 @@ export const CH = {
   settingsSet: 'settings:set',
   exportConversation: 'export:conversation',
   exportAll: 'export:all',
+  copyConversation: 'export:copy-conversation',
   importFile: 'export:import',
   attachmentAdd: 'attachments:add',
   attachmentGet: 'attachments:get',
@@ -64,6 +65,7 @@ export const CH = {
   appOpenDataFolder: 'app:open-data-folder',
   appOpenLogFolder: 'app:open-log-folder',
   appOpenExternal: 'app:open-external',
+  appCopyText: 'app:copy-text',
   voiceAvailable: 'voice:available',
   voiceTranscribe: 'voice:transcribe',
   voiceSpeak: 'voice:speak',
@@ -131,6 +133,8 @@ export interface NodalApi {
   };
   data: {
     exportConversation(id: string, format: 'markdown' | 'json'): Promise<string | null>;
+    /** Puts the visible thread on the clipboard, as the Markdown export writes it. */
+    copyConversation(id: string): Promise<void>;
     /** With a passphrase the export is written encrypted (.nodalx) instead of as a plain ZIP. */
     exportAll(passphrase?: string): Promise<string | null>;
     /** Opens a file picker. A protected export comes back as `locked`; call again with its token and passphrase. */
@@ -170,6 +174,8 @@ export interface NodalApi {
     openLogFolder(): Promise<void>;
     /** Shows a native confirm dialog with the full URL before opening. */
     openExternal(url: string): Promise<boolean>;
+    /** Plain text onto the system clipboard, written by the main process. */
+    copyText(text: string): Promise<void>;
   };
 }
 

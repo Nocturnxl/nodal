@@ -11,15 +11,35 @@ export interface SafeStorageLike {
   getSelectedStorageBackend?(): string;
 }
 
+/** One saved key and the address it was entered for. */
+interface KeyEntry {
+  /** Scheme, host and port of the provider's base URL when the key was saved. */
+  origin: string;
+  /** Base64 ciphertext from the OS. */
+  key: string;
+}
+
 interface KeyFile {
-  version: 1;
-  keys: Record<string, string>; // providerId -> base64 ciphertext
+  version: 2;
+  // Version 1 files map providerId -> base64 ciphertext with no address; such
+  // an entry is bound to the provider's address the first time it is used.
+  keys: Record<string, KeyEntry | string>;
+}
+
+/** The origin a key is bound to: scheme, host and port, nothing else. */
+export function keyOrigin(baseUrl: string): string {
+  return new URL(baseUrl).origin;
 }
 
 /**
  * API keys encrypted by the OS (DPAPI / Keychain / libsecret) and stored as
  * ciphertext in keys.json. Nothing else in the app persists a key, and no
  * method here is reachable from the renderer except `status`.
+ *
+ * Each key is stored with the origin it was entered for, and `get` refuses to
+ * hand it out for any other origin. A provider's address lives in the
+ * database, so without this, anyone able to edit the data folder could point
+ * an existing provider at their own server and collect its key.
  */
 export class KeyStore {
   constructor(
@@ -45,14 +65,14 @@ export class KeyStore {
   }
 
   private read(): KeyFile {
-    if (!existsSync(this.file)) return { version: 1, keys: {} };
+    if (!existsSync(this.file)) return { version: 2, keys: {} };
     try {
       const parsed = JSON.parse(readFileSync(this.file, 'utf8')) as KeyFile;
-      if (parsed && typeof parsed.keys === 'object' && parsed.keys) return { version: 1, keys: parsed.keys };
+      if (parsed && typeof parsed.keys === 'object' && parsed.keys) return { version: 2, keys: parsed.keys };
     } catch {
       /* fall through: treat a corrupt file as empty */
     }
-    return { version: 1, keys: {} };
+    return { version: 2, keys: {} };
   }
 
   private write(data: KeyFile): void {
@@ -62,23 +82,45 @@ export class KeyStore {
     renameSync(tmp, this.file);
   }
 
-  set(providerId: string, key: string): void {
+  /** Saves a key for the provider at `baseUrl`. It will only ever be sent back to that origin. */
+  set(providerId: string, key: string, baseUrl: string): void {
     const status = this.storeStatus();
     if (!status.available) throw nodalError('blocked', status.reason ?? 'Key storage is unavailable.');
     const data = this.read();
-    data.keys[providerId] = this.safe.encryptString(key).toString('base64');
+    data.keys[providerId] = { origin: keyOrigin(baseUrl), key: this.safe.encryptString(key).toString('base64') };
     this.write(data);
   }
 
-  /** Decrypts for one request. Callers keep the result in a local variable only. */
-  get(providerId: string): string | undefined {
-    const ct = this.read().keys[providerId];
-    if (!ct) return undefined;
+  private decrypt(ct: string): string | undefined {
     try {
       return this.safe.decryptString(Buffer.from(ct, 'base64'));
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * Decrypts for one request to `baseUrl`. Callers keep the result in a local
+   * variable only. Throws when the key was saved for a different origin.
+   */
+  get(providerId: string, baseUrl: string): string | undefined {
+    const data = this.read();
+    const entry = data.keys[providerId];
+    if (!entry) return undefined;
+    const origin = keyOrigin(baseUrl);
+    if (typeof entry === 'string') {
+      // Saved by an older version, before keys carried their origin.
+      const key = this.decrypt(entry);
+      if (key) {
+        data.keys[providerId] = { origin, key: entry };
+        this.write(data);
+      }
+      return key;
+    }
+    if (entry.origin !== origin) {
+      throw nodalError('blocked', `The saved API key was entered for ${entry.origin}, and this provider now points at ${origin}. Enter the key again to use it there.`);
+    }
+    return this.decrypt(entry.key);
   }
 
   clear(providerId: string): void {
@@ -90,7 +132,8 @@ export class KeyStore {
   }
 
   status(providerId: string): KeyStatus {
-    const key = this.get(providerId);
+    const entry = this.read().keys[providerId];
+    const key = entry ? this.decrypt(typeof entry === 'string' ? entry : entry.key) : undefined;
     if (!key) return { present: false };
     // Never reveal more than a third of a short key.
     return { present: true, last4: key.length >= 12 ? key.slice(-4) : undefined };

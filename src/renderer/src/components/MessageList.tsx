@@ -68,18 +68,25 @@ export function MessageList({ conversationId, path, all }: { conversationId: str
     return () => ro.disconnect();
   }, [toBottom]);
 
-  // Only the user can release the pin (wheel up, keys, dragging the scrollbar).
-  // Layout changes also fire scroll events and must not unpin the view.
+  // Only the user can release the pin (wheel up, keys, a finger, dragging the
+  // scrollbar). Layout changes also fire scroll events and must not unpin the
+  // view. The pin comes back only when the reader heads down to the bottom:
+  // a touch scroll moves a few pixels at a time, so re-pinning anywhere near
+  // the bottom while they were moving up would snap them back on every token.
   const dragging = useRef(false);
+  const touching = useRef(false);
+  const lastTop = useRef(0);
   const release = () => {
     pinned.current = false;
   };
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
+    const movedUp = el.scrollTop < lastTop.current - 1;
+    lastTop.current = el.scrollTop;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    if (atBottom) pinned.current = true;
-    else if (dragging.current) pinned.current = false;
+    if (atBottom && !movedUp && !touching.current) pinned.current = true;
+    else if (dragging.current || (movedUp && !atBottom)) pinned.current = false;
     setShowJump(!atBottom && !pinned.current);
   };
 
@@ -89,7 +96,10 @@ export function MessageList({ conversationId, path, all }: { conversationId: str
         ref={scrollRef}
         onScroll={onScroll}
         onWheel={(e) => e.deltaY < 0 && release()}
+        onTouchStart={() => (touching.current = true)}
         onTouchMove={release}
+        onTouchEnd={() => (touching.current = false)}
+        onTouchCancel={() => (touching.current = false)}
         onKeyDown={(e) => ['PageUp', 'ArrowUp', 'Home'].includes(e.key) && release()}
         onPointerDown={(e) => {
           if (e.target === scrollRef.current) dragging.current = true; // the scrollbar itself
@@ -107,8 +117,10 @@ export function MessageList({ conversationId, path, all }: { conversationId: str
                 key={v.key}
                 data-index={v.index}
                 ref={virtualizer.measureElement}
-                className="absolute top-0 right-6 left-6"
-                style={{ transform: `translateY(${v.start + 12}px)` }}
+                className="absolute right-6 left-6"
+                // top, not a transform: a code block's header sticks while you
+                // scroll through it, and sticky ignores an ancestor's transform.
+                style={{ top: v.start + 12 }}
               >
                 <MessageItem message={m} siblings={siblings.get(m.id) ?? NO_SIBLINGS} />
               </div>

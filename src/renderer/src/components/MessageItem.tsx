@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, CornerDownRight, Pencil, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardList, CornerDownRight, Pencil, RefreshCw } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import type { Message, NormalizedError } from '@shared/types';
 import { nodal } from '../lib/ipc';
@@ -186,7 +186,7 @@ export const MessageItem = memo(function MessageItem({ message, siblings }: Prop
               )}
               <div className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap">{text}</div>
             </div>
-            <div className="mt-0.5 flex h-7 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-label^=Branches]]:opacity-100">
+            <div className="mt-0.5 flex h-7 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-label^=Branches]]:opacity-100 [@media(hover:none)]:opacity-100">
               <BranchSwitcher message={message} siblings={siblings} />
               <CopyButton text={text} label="Copy message" />
               <IconButton
@@ -248,8 +248,9 @@ export const MessageItem = memo(function MessageItem({ message, siblings }: Prop
               <CornerDownRight size={13} /> Continue
             </Button>
           )}
-          <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+          <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
             {text && <CopyButton text={text} label="Copy reply" />}
+            <CopyButton copy={() => nodal.data.copyConversation(message.conversationId)} label="Copy conversation" icon={<ClipboardList size={14} />} />
             {!error && (
               <IconButton label="Regenerate" disabled={busy} onClick={() => void regenerate(message.id)}>
                 <RefreshCw size={14} />

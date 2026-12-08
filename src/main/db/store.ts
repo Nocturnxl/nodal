@@ -18,6 +18,12 @@ import type { Db } from './index';
 
 export const MODEL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Never taken from an imported file: a proxy routes every request, the
+ * auto-lock time and the update check change how the app protects itself.
+ */
+const NOT_IMPORTED = new Set<string>(['proxy', 'autoLockMinutes', 'updateCheck']);
+
 type Row = Record<string, unknown>;
 
 function json<T>(v: unknown, fallback: T): T {
@@ -436,21 +442,27 @@ export class Store {
     if (body.trim()) this.db.prepare('INSERT INTO messages_fts (body, message_id, conversation_id) VALUES (?, ?, ?)').run(body, id, conversationId);
   }
 
-  /** Root-to-leaf path: the conversation's visible thread. One query, however deep the thread. */
-  pathTo(leafId: string | null): Message[] {
+  /**
+   * Root-to-leaf path: the conversation's visible thread. One query, however
+   * deep the thread. The walk stays inside the conversation and takes at most
+   * as many steps as it has messages, so a bad parent reference (another
+   * conversation's message, or a cycle) cannot pull in other messages or loop.
+   */
+  pathTo(conversationId: string, leafId: string | null): Message[] {
     if (!leafId) return [];
+    const { n } = this.db.prepare('SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ?').get(conversationId) as { n: number };
     const rows = this.db
       .prepare(
         `WITH RECURSIVE chain(id, depth) AS (
            SELECT ?, 0
            UNION ALL
            SELECT m.parent_id, c.depth + 1 FROM messages m JOIN chain c ON m.id = c.id
-           WHERE m.parent_id IS NOT NULL AND c.depth < 1000000
+           WHERE m.conversation_id = ? AND m.parent_id IS NOT NULL AND c.depth < ?
          )
-         SELECT m.* FROM chain c JOIN messages m ON m.id = c.id ORDER BY c.depth DESC`,
+         SELECT m.* FROM chain c JOIN messages m ON m.id = c.id AND m.conversation_id = ? ORDER BY c.depth DESC`,
       )
-      .all(leafId) as Row[];
-    // A corrupt import could contain a parent cycle; keep each message once.
+      .all(leafId, conversationId, n, conversationId) as Row[];
+    // Keep each message once, in case the parents form a cycle.
     const seen = new Set<string>();
     const path: Message[] = [];
     for (let i = rows.length - 1; i >= 0; i--) {
@@ -519,11 +531,19 @@ export class Store {
     return true;
   }
 
-  importSettings(values: Record<string, unknown>): void {
+  /**
+   * Fills in settings from an export that the user has never changed here.
+   * Returns the ones it added. Settings that route traffic or loosen
+   * protection are never taken from a file.
+   */
+  importSettings(values: Record<string, unknown>): (keyof Settings)[] {
+    const added: (keyof Settings)[] = [];
     for (const [k, v] of Object.entries(values)) {
-      if (!(k in DEFAULT_SETTINGS) || v === undefined) continue;
-      this.db.prepare('INSERT INTO settings (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO NOTHING').run(k, JSON.stringify(v));
+      if (!(k in DEFAULT_SETTINGS) || v === undefined || NOT_IMPORTED.has(k)) continue;
+      const r = this.db.prepare('INSERT INTO settings (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO NOTHING').run(k, JSON.stringify(v));
+      if (r.changes) added.push(k as keyof Settings);
     }
+    return added;
   }
 
   /** Settings the user has actually changed (what a full export carries). */

@@ -55,6 +55,7 @@ const api: NodalApi = {
   data: {
     exportConversation: (id, format) => invoke(CH.exportConversation, { id, format }),
     exportAll: (passphrase) => invoke(CH.exportAll, { passphrase }),
+    copyConversation: (id) => invoke(CH.copyConversation, { id }),
     importFile: (unlock) => invoke(CH.importFile, { unlock }),
   },
   attachments: {
@@ -80,6 +81,7 @@ const api: NodalApi = {
     openDataFolder: () => invoke(CH.appOpenDataFolder),
     openLogFolder: () => invoke(CH.appOpenLogFolder),
     openExternal: (url) => invoke(CH.appOpenExternal, { url }),
+    copyText: (text) => invoke(CH.appCopyText, { text }),
   },
 };
 

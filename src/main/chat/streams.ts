@@ -21,6 +21,13 @@ import { adapterFor as defaultAdapterFor } from '../providers/registry';
 import type { KeyStore } from '../secrets/keystore';
 import { buildContext } from './context';
 
+/**
+ * The most text (answer plus reasoning) one reply may hold, about 16 MB in
+ * memory. Hundreds of times a long real reply; it stops a server that never
+ * ends from filling memory and the database.
+ */
+export const MAX_REPLY_CHARS = 8 * 2 ** 20;
+
 export const MAX_STREAMS = 4;
 /** Auto-retry budgets, before the first token only (spec section 8). */
 const RETRY_BUDGET: Partial<Record<NormalizedError['code'], number>> = { rate_limit: 3, server: 2, network: 1 };
@@ -159,22 +166,22 @@ export class StreamManager {
         if (!conv.activeLeafId && conv.title === 'New chat') title = titleFrom(req.text);
         userMessage = store.insertMessage(user(conv.activeLeafId, content));
         assistant = store.insertMessage(blank(userMessage.id));
-        path = store.pathTo(userMessage.id);
+        path = store.pathTo(conv.id, userMessage.id);
       } else if (req.mode === 'edit') {
         const orig = owned(req.messageId, 'user');
         const content: ContentPart[] = [{ type: 'text', text: req.text }, ...orig.content.filter((p) => p.type === 'image')];
         userMessage = store.insertMessage(user(orig.parentId, content));
         assistant = store.insertMessage(blank(userMessage.id));
-        path = store.pathTo(userMessage.id);
+        path = store.pathTo(conv.id, userMessage.id);
       } else if (req.mode === 'regenerate') {
         const orig = owned(req.messageId, 'assistant');
         assistant = store.insertMessage(blank(orig.parentId));
-        path = store.pathTo(orig.parentId);
+        path = store.pathTo(conv.id, orig.parentId);
       } else {
         const orig = owned(req.messageId, 'assistant');
         store.updateMessage(orig.id, { finishReason: null, error: null, providerId: conv.providerId, modelId: conv.modelId }, false);
         assistant = store.getMessage(orig.id)!;
-        path = store.pathTo(orig.id);
+        path = store.pathTo(conv.id, orig.id);
         if (textOf(orig.content).trim()) {
           path.push({ ...user(orig.id, [{ type: 'text', text: CONTINUE_PROMPT }]), createdAt: Date.now() });
         } else {
@@ -317,17 +324,17 @@ export class StreamManager {
         const started = Date.now();
         try {
           // The key is decrypted per attempt and lives only in this scope.
-          const apiKey = provider.auth.scheme === 'none' ? undefined : this.d.keys.get(provider.id);
+          const apiKey = provider.auth.scheme === 'none' ? undefined : this.d.keys.get(provider.id, provider.baseUrl);
           if (provider.auth.scheme !== 'none' && !apiKey) throw nodalError('auth', 'No API key is saved for this provider.');
           const runtime: ProviderRuntime = { config: provider, apiKey, http: this.d.http, timeouts: this.d.timeouts() };
           let finishReason = 'stop';
           for await (const ev of adapter.streamChat(runtime, request, signal)) {
-            if (ev.t === 'delta') {
-              a.text += ev.text;
-              gotContent = dirty = true;
-              push(ev);
-            } else if (ev.t === 'reasoning') {
-              a.reasoning += ev.text;
+            if (ev.t === 'delta' || ev.t === 'reasoning') {
+              if (a.text.length + a.reasoning.length + ev.text.length > MAX_REPLY_CHARS) {
+                throw nodalError('server', `The reply passed ${MAX_REPLY_CHARS / 2 ** 20} million characters, so NODAL stopped it there. What arrived is kept.`);
+              }
+              if (ev.t === 'delta') a.text += ev.text;
+              else a.reasoning += ev.text;
               gotContent = dirty = true;
               push(ev);
             } else if (ev.t === 'usage') {

@@ -21,9 +21,9 @@ export function registerProviderIpc(ctx: AppContext): void {
     if (input.auth.scheme === 'header' && !input.auth.headerName) throw nodalError('invalid_request', 'Enter the header name that carries the key.');
     const existing = input.id ? store.getProvider(input.id) : undefined;
     if (input.id && !existing) throw nodalError('invalid_request', 'That provider no longer exists.');
-    // A stored key was entered for one host. Pointing the provider at a
-    // different host must not silently send that key there.
-    if (existing && new URL(existing.baseUrl).host !== verdict.url!.host) keys.clear(existing.id);
+    // A stored key was entered for one origin. Pointing the provider at a
+    // different one must not silently send that key there.
+    if (existing && new URL(existing.baseUrl).origin !== verdict.url!.origin) keys.clear(existing.id);
     const path = input.modelListPath ? (input.modelListPath.startsWith('/') ? input.modelListPath : `/${input.modelListPath}`) : '/models';
     const saved = store.saveProvider({ ...(input as Omit<ProviderConfig, 'id'> & { id?: string }), baseUrl, modelListPath: path });
     return { providers: store.listProviders(), saved };
@@ -59,7 +59,7 @@ export function registerProviderIpc(ctx: AppContext): void {
     const check = await models.validate(providerId, trimmed);
     // The key is kept only once it validates, unless the user chose "Save anyway".
     if (check.ok || saveAnyway) {
-      keys.set(providerId, trimmed);
+      keys.set(providerId, trimmed, provider.baseUrl);
       return { ...check, saved: true };
     }
     return { ...check, saved: false };

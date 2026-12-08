@@ -202,11 +202,19 @@ async function readText(body: ReadableStream<Uint8Array> | null, maxBytes: numbe
   return out;
 }
 
-/** Reads a whole (bounded) body with an overall timeout. */
-export async function readBody(res: HttpResponse, timeoutMs: number, maxBytes = 32 * 1024 * 1024): Promise<string> {
+/**
+ * Reads a whole (bounded) body with an overall timeout. On the deadline the
+ * request itself is aborted, so the connection is let go rather than left
+ * waiting on a silent server.
+ */
+export async function readBody(res: HttpResponse & { abort(reason: unknown): void }, timeoutMs: number, maxBytes = 32 * 1024 * 1024): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(nodalError('timeout', 'The server stopped sending the response body.')), timeoutMs);
+    timer = setTimeout(() => {
+      const err = nodalError('timeout', 'The server stopped sending the response body.');
+      res.abort(err);
+      reject(err);
+    }, timeoutMs);
   });
   try {
     return await Promise.race([res.text(maxBytes), timeout]);

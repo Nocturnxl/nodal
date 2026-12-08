@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Every job reads the repository with a read-only token. Only the small jobs
+# that run on a version tag may write, and only to the draft release. No job
+# keeps the token in .git/config (persist-credentials: false), and actions are
+# pinned to a commit, not a movable tag.
 permissions:
   contents: read
 
@@ -16,7 +20,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -24,11 +30,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag             --title "NODAL ${GITHUB_REF_NAME#v}"             --notes-file "docs/release-notes/${GITHUB_REF_NAME}.md"
 
   check:
-    # Runs on every push; on a tag it waits for the draft release above.
-    needs: draft
-    if: ${{ !cancelled() && needs.draft.result != 'failure' }}
-    permissions:
-      contents: write
+    # Runs on every push. Read-only: it runs the project's own scripts and
+    # every package's install scripts, so it gets no token that can write.
     strategy:
       fail-fast: false
       matrix:
@@ -36,8 +39,10 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -46,7 +51,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run bundle
       - run: npm test
-      - run: npm audit --omit=dev --audit-level=high
+      # The whole tree: the interface's packages (React, react-markdown, KaTeX,
+      # highlight.js) are dev dependencies because they are bundled, but they
+      # ship inside the app all the same. scripts/audit.mjs says what it lets
+      # through and why.
+      - run: node scripts/audit.mjs
       # End-to-end tests drive the built app against the local mock provider.
       # The app stores keys only in a real keyring, so the Linux run needs one:
       # a D-Bus session with gnome-keyring unlocked, inside a virtual display.
@@ -71,7 +80,7 @@ jobs:
         run: npx playwright test
       - name: Keep the page snapshots of failed end-to-end tests
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-results-${{ matrix.os }}
           path: test-results/
@@ -91,19 +100,9 @@ jobs:
           sudo chown root:root dist/linux-unpacked/chrome-sandbox
           sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
           xvfb-run --auto-servernum npm run verify:package
-      - name: Attach the installers to the draft release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          shopt -s nullglob
-          files=(dist/NODAL-*.exe dist/NODAL-*.dmg dist/NODAL-*.AppImage dist/NODAL-*.deb)
-          ls -la "${files[@]}"
-          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
       # Convenience copies for ordinary pushes. Artifact storage is limited, so
       # a full quota must not fail the build.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         continue-on-error: true
         with:
@@ -116,10 +115,48 @@ jobs:
             dist/*.deb
           if-no-files-found: ignore
 
+  release:
+    # On a version tag, once every check has passed: builds each platform's
+    # installers again and attaches them to the draft release. The only
+    # desktop job with a token that can write, and it runs no tests.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [draft, check]
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run bundle
+      - run: npm run notices
+      - name: Package (unsigned)
+        run: npx electron-builder --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Attach the installers to the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(dist/NODAL-*.exe dist/NODAL-*.dmg dist/NODAL-*.AppImage dist/NODAL-*.deb)
+          ls -la "${files[@]}"
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+
   checksums:
     # Adds SHA256SUMS.txt once every platform has attached its installers.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: check
+    needs: [release]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

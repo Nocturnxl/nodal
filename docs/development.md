@@ -57,7 +57,7 @@ Set `NODAL_USER_DATA` to a folder of your choice to keep development data apart 
 - **Unit tests** (`tests/unit`) cover the parsers, the error table, the adapters against the mock server, the database, the stream manager, the key store, the vault, export and import.
 - **End-to-end tests** (`tests/e2e`) launch the built application and drive it through real use: first run, streaming, stop, branches, errors, attachments, export and restore, encryption, locking, the character list and voice chat (with Chromium's simulated microphone).
 - **Accessibility:** axe-core scans every main screen in both themes against WCAG 2.1 A and AA. This finds missing labels and low contrast; it is not a substitute for testing with a screen reader, which has not been done.
-- **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs lint, typecheck, unit and end-to-end tests, a production dependency audit, packaging, and the package check on Windows, macOS and Linux for every push and pull request.
+- **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs lint, typecheck, unit and end-to-end tests, a dependency audit ([`scripts/audit.mjs`](../scripts/audit.mjs)), packaging, and the package check on Windows, macOS and Linux for every push and pull request.
 
 On the macOS CI machine the simulated microphone delivers only silence, so the spoken round trip is exercised on Windows and Linux, and macOS exercises the silent-microphone notice instead.
 

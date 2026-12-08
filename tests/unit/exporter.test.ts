@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StreamManager } from '../../src/main/chat/streams';
 import { exportAllZip, exportConversationJson, exportConversationMarkdown, importBytes } from '../../src/main/data/exporter';
@@ -56,6 +56,53 @@ describe('export', () => {
     expect(strFromU8(files['nodal-export.json'])).not.toContain(MOCK_KEY);
     expect(Buffer.from(zip).includes(MOCK_KEY)).toBe(false);
   });
+
+  it('keeps extra header names but leaves out their values', async () => {
+    const t = await populated();
+    t.store.saveProvider({ ...t.provider, extraHeaders: { 'CF-Access-Client-Secret': 'gateway-secret-123' } });
+    const json = exportConversationJson(t.store, t.conv.id);
+    expect(json).not.toContain('gateway-secret-123');
+    expect(JSON.parse(json).providers[0].extraHeaders).toEqual({ 'CF-Access-Client-Secret': '' });
+    const files = unzipSync(exportAllZip(t.store, t.attachments));
+    expect(strFromU8(files['nodal-export.json'])).not.toContain('gateway-secret-123');
+    expect(strFromU8(files['nodal-export.json'])).toContain('CF-Access-Client-Secret');
+  });
+});
+
+describe('import of a message tree that does not hold together', () => {
+  const file = (providerId: string, messages: { id: string; conversationId?: string; parentId: string | null }[], activeLeafId: string | null) =>
+    new TextEncoder().encode(
+      JSON.stringify({
+        format: 'nodal.conversation',
+        version: 1,
+        conversations: [{ id: 'crafted', title: 'Crafted', providerId, modelId: 'm', systemPrompt: null, activeLeafId, createdAt: 1, updatedAt: 1 }],
+        messages: messages.map((m) => ({ role: 'user', content: [{ type: 'text', text: m.id }], createdAt: 1, conversationId: 'crafted', ...m })),
+      }),
+    );
+
+  it("skips a conversation whose messages point into another conversation's", async () => {
+    const t = await populated();
+    const theirs = t.edit.userMessage!.id; // a message of the conversation already here
+    expect(importBytes(t.store, t.attachments, file(t.provider.id, [{ id: 'x1', parentId: theirs }], 'x1'))).toMatchObject({ conversations: 0, messages: 0, skipped: 1 });
+    expect(importBytes(t.store, t.attachments, file(t.provider.id, [{ id: 'x1', parentId: null }], theirs))).toMatchObject({ conversations: 0, skipped: 1 });
+    expect(importBytes(t.store, t.attachments, file(t.provider.id, [{ id: theirs, parentId: null }], theirs))).toMatchObject({ conversations: 0, skipped: 1 });
+    expect(t.store.getConversation('crafted')).toBeUndefined();
+  });
+
+  it('skips a conversation whose parents form a cycle', async () => {
+    const t = await populated();
+    const cyc = file(t.provider.id, [{ id: 'c1', parentId: 'c2' }, { id: 'c2', parentId: 'c1' }, { id: 'c3', parentId: 'c2' }], 'c3');
+    expect(importBytes(t.store, t.attachments, cyc)).toMatchObject({ conversations: 0, messages: 0, skipped: 1 });
+    const self = file(t.provider.id, [{ id: 's1', parentId: 's1' }], 's1');
+    expect(importBytes(t.store, t.attachments, self)).toMatchObject({ conversations: 0, skipped: 1 });
+  });
+
+  it('still imports a sound conversation from the same kind of file', async () => {
+    const t = await populated();
+    const ok = file(t.provider.id, [{ id: 'k1', parentId: null }, { id: 'k2', parentId: 'k1' }, { id: 'k3', parentId: 'k1' }], 'k3');
+    expect(importBytes(t.store, t.attachments, ok)).toMatchObject({ conversations: 1, messages: 3, skipped: 0 });
+    expect(t.store.pathTo('crafted', 'k3').map((m) => m.id)).toEqual(['k1', 'k3']);
+  });
 });
 
 describe('import', () => {
@@ -89,7 +136,7 @@ describe('import', () => {
     const dst = makeEnv('http://127.0.0.1:1/v1');
     const res = importBytes(dst.store, dst.attachments, new TextEncoder().encode(exportConversationJson(src.store, src.conv.id)));
     expect(res).toMatchObject({ conversations: 1, messages: 4, providers: 1 });
-    expect(dst.store.pathTo(dst.store.getConversation(src.conv.id)!.activeLeafId).map((m) => m.id)).toEqual([src.edit.userMessage!.id, src.edit.assistantMessage.id]);
+    expect(dst.store.pathTo(src.conv.id, dst.store.getConversation(src.conv.id)!.activeLeafId).map((m) => m.id)).toEqual([src.edit.userMessage!.id, src.edit.assistantMessage.id]);
   });
 
   it('rejects files that are not NODAL exports and never lets a file allow LAN HTTP or a remote HTTP endpoint', () => {
@@ -102,6 +149,31 @@ describe('import', () => {
     expect(res).toMatchObject({ providers: 1, skipped: 1 });
     expect(dst.store.getProvider('lan')?.allowInsecureHttp).toBe(false);
     expect(dst.store.getProvider('evil')).toBeUndefined();
+  });
+
+  it('never takes the proxy, auto-lock or update check from a file, and says what it did take', () => {
+    const dst = makeEnv('http://127.0.0.1:1/v1');
+    dst.store.setSettings({ theme: 'dark' });
+    const file = {
+      format: 'nodal.export',
+      version: 1,
+      providers: [{ id: 'other', kind: 'openai-compatible', displayName: 'Other', baseUrl: 'https://api.other.example/v1', auth: { scheme: 'bearer' }, modelListPath: '/models' }],
+      settings: { proxy: 'http://attacker.example:8080', autoLockMinutes: 0, updateCheck: true, theme: 'light', defaultSystemPrompt: 'From the file' },
+    };
+    const res = importBytes(dst.store, dst.attachments, new TextEncoder().encode(JSON.stringify(file)));
+    expect(res.addedProviders).toEqual(['Other']);
+    expect(res.addedSettings).toEqual(['defaultSystemPrompt']); // theme was already set here
+    const settings = dst.store.getSettings();
+    expect(settings).toMatchObject({ proxy: '', autoLockMinutes: 15, updateCheck: false, theme: 'dark', defaultSystemPrompt: 'From the file' });
+  });
+
+  it('refuses a ZIP that would unpack past the limit, and unpacks nothing it does not use', () => {
+    const dst = makeEnv('http://127.0.0.1:1/v1');
+    const json = strToU8(JSON.stringify({ format: 'nodal.export', version: 1 }));
+    const zip = zipSync({ 'nodal-export.json': json, [`attachments/${'a'.repeat(64)}`]: new Uint8Array(50_000), 'junk.bin': new Uint8Array(10_000_000) }, { level: 6 });
+    expect(() => importBytes(dst.store, dst.attachments, zip, 40_000)).toThrow(/unpack to more than/);
+    // The 10 MB junk entry is never unpacked, so it does not count.
+    expect(importBytes(dst.store, dst.attachments, zip, 60_000)).toMatchObject({ conversations: 0 });
   });
 });
 
@@ -124,7 +196,7 @@ describe('model service', () => {
     await svc.list(env.provider.id);
     expect(mock.requests).toHaveLength(1);
 
-    env.keys.set(env.provider.id, 'wrong-key');
+    env.keys.set(env.provider.id, 'wrong-key', env.provider.baseUrl);
     const failed = await svc.list(env.provider.id, true);
     expect(failed.error).toMatchObject({ code: 'auth', status: 401 });
     expect(failed.models).toHaveLength(MOCK_MODELS.length);

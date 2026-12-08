@@ -93,13 +93,15 @@ export function registerVaultIpc(host: VaultHost): VaultControl {
       const ctx = running();
       if (vault.enabled) throw nodalError('invalid_request', 'Encryption is already on.');
       checkPassphrase(passphrase);
-      // The sealed key is written first. If the app dies after this point, the
-      // next unlock finds a plain database beside a vault and finishes the job.
+      // The sealed key is written first, marked as pending. If the app dies
+      // after this point, the next unlock finds a plain database beside a
+      // vault that says it was being encrypted, and finishes the job.
       const keys = await vault.create(passphrase);
       try {
         const images = ctx.attachments.convert(keys);
         rekeyDatabase(ctx.store.db, keys.db);
         const backups = removeBackups(host.userData);
+        vault.finishEncryption();
         log.info('encryption turned on', { images, backupsRemoved: backups });
       } catch (e) {
         // Nothing was lost: put the images back as they were and forget the new key.

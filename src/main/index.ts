@@ -26,6 +26,11 @@ const APP_ORIGIN = 'app://nodal';
 const DEV_URL = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined;
 const DEV_ORIGIN = DEV_URL ? new URL(DEV_URL).origin : undefined;
 
+/** True when `url` is on `origin` itself: `app://nodal/x`, never `app://nodal.example/x`. */
+function onOrigin(url: string | undefined, origin: string | undefined): boolean {
+  return !!url && !!origin && (url === origin || url.startsWith(`${origin}/`));
+}
+
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; " +
   "connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'";
@@ -97,16 +102,15 @@ function lockDownRendererSession(): void {
       u.startsWith(`${APP_ORIGIN}/`) ||
       u.startsWith(`blob:${APP_ORIGIN}/`) ||
       u.startsWith('data:') ||
-      u.startsWith('devtools://') ||
+      (!app.isPackaged && u.startsWith('devtools://')) ||
       (DEV_ORIGIN !== undefined && (u.startsWith(`${DEV_ORIGIN}/`) || u.startsWith(`${DEV_ORIGIN.replace(/^http/, 'ws')}/`)));
     callback({ cancel: !ok });
   });
-  // Every web permission is denied except writing text to the clipboard (Copy
-  // buttons) and, for voice chat, the microphone: audio only, never the camera
-  // or the screen, and only for the app's own page.
-  const ours = (url: string | undefined) => !!url && (url.startsWith(APP_ORIGIN) || (DEV_ORIGIN !== undefined && url.startsWith(DEV_ORIGIN)));
+  // Every web permission is denied except, for voice chat, the microphone:
+  // audio only, never the camera or the screen, and only for the app's own
+  // page. Copy buttons write the clipboard through the main process.
+  const ours = (url: string | undefined) => onOrigin(url, APP_ORIGIN) || onOrigin(url, DEV_ORIGIN);
   ses.setPermissionRequestHandler((_wc, permission, callback, details) => {
-    if (permission === 'clipboard-sanitized-write') return callback(true);
     if (permission === 'media') {
       const types = (details as Electron.MediaAccessPermissionRequest).mediaTypes ?? [];
       return callback(types.length === 1 && types[0] === 'audio' && ours(details.requestingUrl));
@@ -114,7 +118,6 @@ function lockDownRendererSession(): void {
     callback(false);
   });
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
-    if (permission === 'clipboard-sanitized-write') return true;
     return permission === 'media' && details.mediaType === 'audio' && ours(requestingOrigin);
   });
 }
@@ -122,7 +125,7 @@ function lockDownRendererSession(): void {
 function hardenWebContents(): void {
   app.on('web-contents-created', (_e, contents) => {
     contents.on('will-navigate', (event, url) => {
-      const allowed = DEV_URL ? url.startsWith(DEV_ORIGIN!) : url.startsWith(`${APP_ORIGIN}/`);
+      const allowed = DEV_URL ? onOrigin(url, DEV_ORIGIN) : onOrigin(url, APP_ORIGIN);
       if (!allowed) event.preventDefault();
     });
     contents.on('will-redirect', (event) => event.preventDefault());
@@ -171,6 +174,7 @@ function createWindow(): void {
       nodeIntegration: false,
       webSecurity: true,
       webviewTag: false,
+      devTools: !app.isPackaged, // no developer tools in a shipped build
       spellcheck: false, // the spellchecker would fetch dictionaries from the network
     },
   });
@@ -238,13 +242,21 @@ ${logs}`);
         throw new Error('it is encrypted, but vault.json (which holds its sealed key) is missing from the data folder. Put vault.json back from a backup to open your chats');
       }
       if (vaultKeys && isPlainDatabase(userData)) {
-        // Turning encryption on was interrupted after the key was sealed: finish it.
+        // A plain database beside a vault is adopted only when the vault
+        // itself says, under its key, that encrypting was under way. Otherwise
+        // someone put it there, and opening it would trust their providers.
+        if (!vault.encryptionPending) {
+          throw new Error(
+            'encryption is on, but nodal.db in the data folder is not encrypted, and NODAL did not leave it that way. It may have been replaced. Move it out of the data folder to start with no chats, or put your own nodal.db back from a backup',
+          );
+        }
         const plain = openDatabase(userData);
         rekeyDatabase(plain, vaultKeys.db);
         plain.close();
         removeBackups(userData);
         log.info('finished an interrupted encryption');
       }
+      if (vaultKeys) vault.finishEncryption();
       store = new Store(openDatabase(userData, undefined, undefined, vaultKeys?.db));
     } catch (e) {
       const message = e instanceof MigrationError ? e.message : `The database could not be opened: ${e instanceof Error ? e.message : String(e)}.`;

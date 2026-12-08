@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { AttachmentStore } from '../../src/main/attachments';
@@ -131,8 +131,8 @@ describe('conversations and messages', () => {
     const a1 = msg(store, c.id, u1.id, 'assistant', 'first answer');
     const u2 = msg(store, c.id, a1.id, 'user', 'follow up');
     const u2b = msg(store, c.id, a1.id, 'user', 'edited follow up');
-    expect(store.pathTo(u2.id).map((m) => m.id)).toEqual([u1.id, a1.id, u2.id]);
-    expect(store.pathTo(u2b.id).map((m) => m.id)).toEqual([u1.id, a1.id, u2b.id]);
+    expect(store.pathTo(c.id, u2.id).map((m) => m.id)).toEqual([u1.id, a1.id, u2.id]);
+    expect(store.pathTo(c.id, u2b.id).map((m) => m.id)).toEqual([u1.id, a1.id, u2b.id]);
     expect(store.listMessages(c.id)).toHaveLength(4);
     expect(() => store.updateConversation(c.id, { activeLeafId: 'not-a-message' })).toThrow();
     store.db.close();
@@ -217,15 +217,39 @@ describe('conversations and messages', () => {
     store.db.transaction(() => {
       for (let i = 0; i < 1500; i++) parent = msg(store, c.id, parent, i % 2 ? 'assistant' : 'user', `t${i}`).id;
     })();
-    const path = store.pathTo(parent);
+    const path = store.pathTo(c.id, parent);
     expect(path).toHaveLength(1500);
     expect(textOfFirstAndLast(path)).toEqual(['t0', 't1499']);
-    expect(store.pathTo(null)).toEqual([]);
-    expect(store.pathTo('missing')).toEqual([]);
+    expect(store.pathTo(c.id, null)).toEqual([]);
+    expect(store.pathTo(c.id, 'missing')).toEqual([]);
     // A corrupt import could make a message its own ancestor.
     store.db.prepare('UPDATE messages SET parent_id = ? WHERE id = ?').run(parent, path[0].id);
-    expect(store.pathTo(parent).length).toBeLessThanOrEqual(1500);
+    expect(store.pathTo(c.id, parent).length).toBeLessThanOrEqual(1500);
     store.db.close();
+  });
+
+  it('keeps a thread inside its own conversation', () => {
+    const { store, provider } = fresh();
+    const a = store.createConversation({ providerId: provider.id, modelId: 'm' });
+    const b = store.createConversation({ providerId: provider.id, modelId: 'm' });
+    const secret = msg(store, a.id, null, 'user', 'from a');
+    // A message of b whose parent points into a, as a crafted import could make it.
+    const stray = msg(store, b.id, secret.id, 'user', 'from b');
+    expect(store.pathTo(b.id, stray.id).map((m) => m.id)).toEqual([stray.id]);
+    expect(store.pathTo(b.id, secret.id)).toEqual([]);
+    expect(store.pathTo(a.id, secret.id).map((m) => m.id)).toEqual([secret.id]);
+    store.db.close();
+  });
+
+  it('stops a parent cycle after as many steps as the conversation has messages', () => {
+    const { store, provider } = fresh();
+    const c = store.createConversation({ providerId: provider.id, modelId: 'm' });
+    const x = msg(store, c.id, null, 'user', 'x');
+    const y = msg(store, c.id, x.id, 'assistant', 'y');
+    store.db.prepare('UPDATE messages SET parent_id = ? WHERE id = ?').run(y.id, x.id);
+    const rows = store.db.prepare('SELECT COUNT(*) AS n FROM messages').get() as { n: number };
+    expect(rows.n).toBe(2);
+    expect(store.pathTo(c.id, y.id).map((m) => m.id).sort()).toEqual([x.id, y.id].sort());
   });
 
   it('hides archived conversations unless asked, and sorts pinned first', () => {
@@ -314,22 +338,46 @@ describe('key store', () => {
     const file = join(dir, 'keys.json');
     const keys = new KeyStore(file, fakeSafeStorage, 'win32');
     const secret = 'vn-inference-SECRETSECRET1234';
-    keys.set('p1', secret);
+    const url = 'https://api.example.com/v1';
+    keys.set('p1', secret, url);
     expect(readFileSync(file, 'utf8')).not.toContain('SECRET');
     expect(keys.status('p1')).toEqual({ present: true, last4: '1234' });
-    expect(keys.get('p1')).toBe(secret);
+    expect(keys.get('p1', url)).toBe(secret);
     expect(keys.status('nope')).toEqual({ present: false });
-    keys.set('short', 'abc12345');
+    keys.set('short', 'abc12345', url);
     expect(keys.status('short')).toEqual({ present: true, last4: undefined });
     keys.clear('p1');
-    expect(keys.get('p1')).toBeUndefined();
+    expect(keys.get('p1', url)).toBeUndefined();
     expect(existsSync(file + '.tmp')).toBe(false);
+  });
+
+  it('hands a key out only for the origin it was saved for', () => {
+    const file = join(tmpDir(), 'keys.json');
+    const keys = new KeyStore(file, fakeSafeStorage, 'win32');
+    keys.set('p1', 'sk-bound-to-one-origin', 'https://api.example.com/v1');
+    // Another path on the same origin is fine.
+    expect(keys.get('p1', 'https://api.example.com/other')).toBe('sk-bound-to-one-origin');
+    // Another host, scheme or port is not: a provider edited on disk cannot collect the key.
+    expect(() => keys.get('p1', 'https://attacker.example/v1')).toThrow(/entered for https:\/\/api\.example\.com/);
+    expect(() => keys.get('p1', 'http://api.example.com/v1')).toThrow(/Enter the key again/);
+    expect(() => keys.get('p1', 'https://api.example.com:8443/v1')).toThrow();
+  });
+
+  it('binds a key saved by an older version to the first origin it is used with', () => {
+    const file = join(tmpDir(), 'keys.json');
+    const legacy = fakeSafeStorage.encryptString('sk-from-version-one').toString('base64');
+    writeFileSync(file, JSON.stringify({ version: 1, keys: { p1: legacy } }));
+    const keys = new KeyStore(file, fakeSafeStorage, 'win32');
+    expect(keys.status('p1')).toMatchObject({ present: true });
+    expect(keys.get('p1', 'https://api.example.com/v1')).toBe('sk-from-version-one');
+    expect(JSON.parse(readFileSync(file, 'utf8')).keys.p1).toEqual({ origin: 'https://api.example.com', key: legacy });
+    expect(() => keys.get('p1', 'https://elsewhere.example/v1')).toThrow();
   });
 
   it('refuses to store keys on Linux when only the basic_text backend exists', () => {
     const keys = new KeyStore(join(tmpDir(), 'keys.json'), { ...fakeSafeStorage, getSelectedStorageBackend: () => 'basic_text' }, 'linux');
     expect(keys.storeStatus()).toMatchObject({ available: false, backend: 'basic_text' });
-    expect(() => keys.set('p', 'k')).toThrow(/keyring/);
+    expect(() => keys.set('p', 'k', 'https://api.example.com')).toThrow(/keyring/);
     const ok = new KeyStore(join(tmpDir(), 'keys.json'), fakeSafeStorage, 'linux');
     expect(ok.storeStatus().available).toBe(true);
   });

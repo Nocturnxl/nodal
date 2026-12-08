@@ -225,6 +225,17 @@ test('export writes Markdown through the native save dialog', async () => {
   rmSync(target);
 });
 
+test('Copy reply and Copy conversation put the text on the system clipboard', async () => {
+  const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText());
+  await replies().last().hover();
+  const reply = (await replies().last().locator('.md').innerText()).trim().split('\n')[0];
+  await replies().last().getByRole('button', { name: 'Copy reply' }).click();
+  await expect.poll(clipboard).toContain(reply);
+  await replies().last().getByRole('button', { name: 'Copy conversation' }).click();
+  await expect.poll(clipboard).toContain('## User');
+  expect(await clipboard()).toContain(reply);
+});
+
 test('killing the app mid-stream leaves the reply interrupted after relaunch', async () => {
   await page.keyboard.press('Control+n');
   await switchModel('mock-long');
