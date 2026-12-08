@@ -442,21 +442,27 @@ export class Store {
     if (body.trim()) this.db.prepare('INSERT INTO messages_fts (body, message_id, conversation_id) VALUES (?, ?, ?)').run(body, id, conversationId);
   }
 
-  /** Root-to-leaf path: the conversation's visible thread. One query, however deep the thread. */
-  pathTo(leafId: string | null): Message[] {
+  /**
+   * Root-to-leaf path: the conversation's visible thread. One query, however
+   * deep the thread. The walk stays inside the conversation and takes at most
+   * as many steps as it has messages, so a bad parent reference (another
+   * conversation's message, or a cycle) cannot pull in other messages or loop.
+   */
+  pathTo(conversationId: string, leafId: string | null): Message[] {
     if (!leafId) return [];
+    const { n } = this.db.prepare('SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ?').get(conversationId) as { n: number };
     const rows = this.db
       .prepare(
         `WITH RECURSIVE chain(id, depth) AS (
            SELECT ?, 0
            UNION ALL
            SELECT m.parent_id, c.depth + 1 FROM messages m JOIN chain c ON m.id = c.id
-           WHERE m.parent_id IS NOT NULL AND c.depth < 1000000
+           WHERE m.conversation_id = ? AND m.parent_id IS NOT NULL AND c.depth < ?
          )
-         SELECT m.* FROM chain c JOIN messages m ON m.id = c.id ORDER BY c.depth DESC`,
+         SELECT m.* FROM chain c JOIN messages m ON m.id = c.id AND m.conversation_id = ? ORDER BY c.depth DESC`,
       )
-      .all(leafId) as Row[];
-    // A corrupt import could contain a parent cycle; keep each message once.
+      .all(leafId, conversationId, n, conversationId) as Row[];
+    // Keep each message once, in case the parents form a cycle.
     const seen = new Set<string>();
     const path: Message[] = [];
     for (let i = rows.length - 1; i >= 0; i--) {

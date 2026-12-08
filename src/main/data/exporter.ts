@@ -9,6 +9,12 @@ import { nodalError } from '../net/errors';
 import { checkBaseUrl } from '../net/http';
 
 // Exports never contain keys: provider configs carry no key material by design.
+// Extra header values are left out too, since gateways often put a secret
+// there; the names stay, so the person can see what to fill in again.
+function shareable(p: ProviderConfig): ProviderConfig {
+  if (!p.extraHeaders) return p;
+  return { ...p, extraHeaders: Object.fromEntries(Object.keys(p.extraHeaders).map((name) => [name, ''])) };
+}
 
 const partSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
@@ -68,7 +74,7 @@ export function exportConversationJson(store: Store, id: string): string {
     format: 'nodal.conversation',
     version: 1,
     exportedAt: new Date().toISOString(),
-    providers: provider ? [provider] : [],
+    providers: provider ? [shareable(provider)] : [],
     conversations: [conversation],
     messages: store.listMessages(id), // the whole tree, every branch
   };
@@ -85,7 +91,7 @@ export function exportConversationMarkdown(store: Store, id: string): string {
   lines.push(`- Created: ${new Date(c.createdAt).toISOString()}`);
   lines.push('');
   if (c.systemPrompt?.trim()) lines.push('## System', '', c.systemPrompt.trim(), '');
-  for (const m of store.pathTo(c.activeLeafId)) {
+  for (const m of store.pathTo(c.id, c.activeLeafId)) {
     const who = m.role === 'user' ? 'User' : m.role === 'assistant' ? `Assistant${m.modelId ? ` (${m.modelId})` : ''}` : m.role;
     lines.push(`## ${who}`, '');
     if (m.reasoningText?.trim()) {
@@ -109,7 +115,7 @@ export function exportAllZip(store: Store, attachments: AttachmentStore): Uint8A
     format: 'nodal.export',
     version: 1,
     exportedAt: new Date().toISOString(),
-    providers: store.listProviders(),
+    providers: store.listProviders().map(shareable),
     conversations,
     messages,
     settings: store.storedSettings(),
@@ -126,6 +132,51 @@ export function exportAllZip(store: Store, attachments: AttachmentStore): Uint8A
     }
   }
   return zipSync(files, { level: 6 });
+}
+
+/**
+ * The conversations in a file whose message tree holds together: every parent
+ * and the active message are messages of the same conversation in the file,
+ * no message ID is used twice or already taken here, and following parents
+ * always reaches a root. A file that breaks this (by mistake or on purpose)
+ * could otherwise splice another conversation's messages into a thread, or
+ * send the thread walk round a cycle; such a conversation is skipped.
+ */
+function soundConversations(store: Store, file: ExportFile): Set<string> {
+  const uses = new Map<string, number>();
+  for (const m of file.messages) uses.set(m.id, (uses.get(m.id) ?? 0) + 1);
+  const byConversation = new Map<string, Map<string, ExportFile['messages'][number]>>();
+  for (const m of file.messages) {
+    let msgs = byConversation.get(m.conversationId);
+    if (!msgs) byConversation.set(m.conversationId, (msgs = new Map()));
+    msgs.set(m.id, m);
+  }
+  const sound = new Set<string>();
+  for (const c of file.conversations) {
+    const msgs = byConversation.get(c.id) ?? new Map<string, ExportFile['messages'][number]>();
+    const ok = (() => {
+      if (c.activeLeafId !== null && !msgs.has(c.activeLeafId)) return false;
+      for (const m of msgs.values()) {
+        if (uses.get(m.id)! > 1 || store.getMessage(m.id)) return false;
+        if (m.parentId !== null && !msgs.has(m.parentId)) return false;
+      }
+      // Every message must reach a root. Each one is walked at most once.
+      const reachesRoot = new Set<string>();
+      for (const start of msgs.values()) {
+        const trail = new Set<string>();
+        let cur: ExportFile['messages'][number] | undefined = start;
+        while (cur && !reachesRoot.has(cur.id)) {
+          if (trail.has(cur.id)) return false;
+          trail.add(cur.id);
+          cur = cur.parentId === null ? undefined : msgs.get(cur.parentId);
+        }
+        for (const id of trail) reachesRoot.add(id);
+      }
+      return true;
+    })();
+    if (ok) sound.add(c.id);
+  }
+  return sound;
 }
 
 const ATTACHMENT_ENTRY = /^attachments\/([a-f0-9]{64})$/;
@@ -193,8 +244,9 @@ export function importBytes(store: Store, attachments: AttachmentStore, bytes: U
       result.addedProviders.push(saved.displayName);
     }
     const imported = new Set<string>();
+    const sound = soundConversations(store, parsed);
     for (const c of parsed.conversations) {
-      if (store.importConversation(c as unknown as Conversation)) {
+      if (sound.has(c.id) && store.importConversation(c as unknown as Conversation)) {
         imported.add(c.id);
         result.conversations++;
       } else {

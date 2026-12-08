@@ -2,6 +2,29 @@
 
 All notable changes to NODAL are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- A saved API key is bound to the address it was entered for and is never sent anywhere else. Keys saved by 0.1.0 are bound on first use.
+- An import no longer takes the proxy, auto-lock time or update check from the file, and says which providers and settings it added.
+
+### Fixed
+
+- Scrolling up through a reply while it streams no longer snaps back to the bottom on touch screens.
+- Reply actions show on touch screens, a long code block keeps its Copy button in view, and replies have a Copy conversation button.
+
+### Security
+
+- An imported conversation whose messages point into another conversation, reuse an existing message ID or form a cycle is skipped, and a thread is only ever read from its own conversation's messages.
+- Exports leave out the values of extra headers.
+- A response body that stops arriving is cancelled at its deadline, so the connection is released.
+- Copy buttons write the clipboard through the main process; the page no longer has clipboard permission.
+- A plain database found beside an encrypted one is adopted only if the vault itself records that encryption was under way.
+- Limits on scrypt cost, on what an imported ZIP may unpack to, and on the size of one stream event and one reply.
+- Exact origin checks, no developer tools in packaged builds, and the unneeded macOS executable-memory entitlement removed.
+- CI runs its checks with a read-only token, pins actions to commits, and audits every dependency, including the bundled interface packages.
+
 ## [0.1.0] - 2026-11-27
 
 The first public release.

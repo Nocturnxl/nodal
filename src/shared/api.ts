@@ -174,7 +174,7 @@ export interface NodalApi {
     openLogFolder(): Promise<void>;
     /** Shows a native confirm dialog with the full URL before opening. */
     openExternal(url: string): Promise<boolean>;
-    /** Plain text onto the system clipboard. Android's WebView cannot be relied on to do it from the page. */
+    /** Plain text onto the system clipboard, written by the main process. */
     copyText(text: string): Promise<void>;
   };
 }

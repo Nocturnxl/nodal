@@ -55,14 +55,14 @@ it('database operations over 10,000 messages', () => {
     searchSingleMessageMatches: { ...time(() => store.listConversations({ search: 'uniq42x17' })), conversationsFound: found('uniq42x17') },
     listConversations: time(() => store.listConversations()),
     loadConversation100Messages: time(() => store.listMessages(ids[42])),
-    pathTo100Deep: time(() => store.pathTo('5-99')),
-    pathTo5000Deep: time(() => store.pathTo('long-4999')),
+    pathTo100Deep: time(() => store.pathTo(ids[5], '5-99')),
+    pathTo5000Deep: time(() => store.pathTo(long.id, 'long-4999')),
     loadConversation5000Messages: time(() => store.listMessages(long.id)),
   };
   mkdirSync('test-results', { recursive: true });
   writeFileSync(process.env.PERF_OUT ?? 'test-results/db-perf.json', JSON.stringify(out, null, 2));
   expect(out.searchEveryMessageMatches.conversationsFound).toBe(100);
-  expect(store.pathTo('long-4999')).toHaveLength(5000);
+  expect(store.pathTo(long.id, 'long-4999')).toHaveLength(5000);
   store.db.close();
   cleanupTmp();
 });

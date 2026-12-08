@@ -284,8 +284,8 @@ describe('branches', () => {
     expect(edit.userMessage!.parentId).toBe(first.userMessage!.parentId);
     expect(edit.userMessage!.id).not.toBe(first.userMessage!.id);
     const conv = t.store.getConversation(t.conv.id)!;
-    expect(t.store.pathTo(conv.activeLeafId).map((m) => textOf(m.content))).toEqual(['edited', 'You said: edited']);
-    expect(t.store.pathTo(first.assistantMessage.id).map((m) => textOf(m.content))).toEqual(['original', 'You said: original']);
+    expect(t.store.pathTo(conv.id, conv.activeLeafId).map((m) => textOf(m.content))).toEqual(['edited', 'You said: edited']);
+    expect(t.store.pathTo(conv.id, first.assistantMessage.id).map((m) => textOf(m.content))).toEqual(['original', 'You said: original']);
     expect(mock.requests.at(-1)!.body.messages).toEqual([{ role: 'user', content: 'edited' }]);
   });
 
