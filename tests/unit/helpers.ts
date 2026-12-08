@@ -67,6 +67,6 @@ export function makeEnv(baseUrl: string, over: Partial<ProviderConfig> = {}) {
   const keys = new KeyStore(join(dir, 'keys.json'), fakeSafeStorage, 'win32');
   const attachments = new AttachmentStore(join(dir, 'attachments'));
   const provider = store.saveProvider(mockProvider(baseUrl, over));
-  keys.set(provider.id, MOCK_KEY);
+  keys.set(provider.id, MOCK_KEY, provider.baseUrl);
   return { dir, store, keys, attachments, provider };
 }

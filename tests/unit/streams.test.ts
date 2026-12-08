@@ -167,9 +167,19 @@ describe('retry rules (before the first token only)', () => {
     expect(a.requestId).toMatch(/^mock-req-/);
   });
 
+  it('never sends a key to an address it was not entered for', async () => {
+    const t = setup('mock-echo');
+    // The provider's address changed behind the app's back (an edited database).
+    t.store.saveProvider({ ...t.provider, baseUrl: 'http://127.0.0.1:9/v1' });
+    const res = await t.send();
+    expect(t.events().filter((e) => e.t === 'retry')).toHaveLength(0);
+    expect(t.row(res.assistantMessage.id).error).toMatchObject({ code: 'blocked' });
+  });
+
   it('retries a network failure once', async () => {
     const t = setup('mock-echo');
     t.store.saveProvider({ ...t.provider, baseUrl: 'http://127.0.0.1:9/v1' });
+    t.keys.set(t.provider.id, MOCK_KEY, 'http://127.0.0.1:9/v1'); // a key is bound to the address it was entered for
     const res = await t.send();
     expect(t.events().filter((e) => e.t === 'retry')).toHaveLength(1);
     expect(t.row(res.assistantMessage.id).error?.code).toBe('network');

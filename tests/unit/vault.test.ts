@@ -124,6 +124,29 @@ describe('vault', () => {
     // A crafted file cannot ask for an absurd amount of work.
     writeFileSync(file, JSON.stringify({ ...v, kdf: { ...v.kdf, N: 2 ** 30 } }));
     await expect(new Vault(dir, FAST).unlock('first passphrase')).rejects.toThrow(/damaged/);
+    // Nor for 16 GB of memory through N and r together, each within its own range.
+    writeFileSync(file, JSON.stringify({ ...v, kdf: { ...v.kdf, N: 2 ** 22, r: 32 } }));
+    await expect(new Vault(dir, FAST).unlock('first passphrase')).rejects.toThrow(/damaged/);
+  });
+
+  it('records a pending encryption under its own key, so a forged marker does not count', async () => {
+    const dir = tmpDir();
+    const vault = new Vault(dir, FAST);
+    await vault.create('correct horse battery');
+    expect(vault.encryptionPending).toBe(true);
+    vault.finishEncryption();
+    expect(vault.encryptionPending).toBe(false);
+    expect(JSON.parse(readFileSync(join(dir, 'vault.json'), 'utf8')).pending).toBeUndefined();
+
+    // Someone who can write the data folder cannot claim a pending encryption.
+    const file = join(dir, 'vault.json');
+    const v = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, JSON.stringify({ ...v, pending: Buffer.alloc(32, 7).toString('base64') }));
+    const again = new Vault(dir, FAST);
+    expect(await again.unlock('correct horse battery')).not.toBeNull();
+    expect(again.encryptionPending).toBe(false);
+    // And a locked vault never reports one.
+    expect(new Vault(dir, FAST).encryptionPending).toBe(false);
   });
 
   it('works at the real key-stretching cost', async () => {

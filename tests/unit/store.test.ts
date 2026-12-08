@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { AttachmentStore } from '../../src/main/attachments';
@@ -314,22 +314,46 @@ describe('key store', () => {
     const file = join(dir, 'keys.json');
     const keys = new KeyStore(file, fakeSafeStorage, 'win32');
     const secret = 'vn-inference-SECRETSECRET1234';
-    keys.set('p1', secret);
+    const url = 'https://api.example.com/v1';
+    keys.set('p1', secret, url);
     expect(readFileSync(file, 'utf8')).not.toContain('SECRET');
     expect(keys.status('p1')).toEqual({ present: true, last4: '1234' });
-    expect(keys.get('p1')).toBe(secret);
+    expect(keys.get('p1', url)).toBe(secret);
     expect(keys.status('nope')).toEqual({ present: false });
-    keys.set('short', 'abc12345');
+    keys.set('short', 'abc12345', url);
     expect(keys.status('short')).toEqual({ present: true, last4: undefined });
     keys.clear('p1');
-    expect(keys.get('p1')).toBeUndefined();
+    expect(keys.get('p1', url)).toBeUndefined();
     expect(existsSync(file + '.tmp')).toBe(false);
+  });
+
+  it('hands a key out only for the origin it was saved for', () => {
+    const file = join(tmpDir(), 'keys.json');
+    const keys = new KeyStore(file, fakeSafeStorage, 'win32');
+    keys.set('p1', 'sk-bound-to-one-origin', 'https://api.example.com/v1');
+    // Another path on the same origin is fine.
+    expect(keys.get('p1', 'https://api.example.com/other')).toBe('sk-bound-to-one-origin');
+    // Another host, scheme or port is not: a provider edited on disk cannot collect the key.
+    expect(() => keys.get('p1', 'https://attacker.example/v1')).toThrow(/entered for https:\/\/api\.example\.com/);
+    expect(() => keys.get('p1', 'http://api.example.com/v1')).toThrow(/Enter the key again/);
+    expect(() => keys.get('p1', 'https://api.example.com:8443/v1')).toThrow();
+  });
+
+  it('binds a key saved by an older version to the first origin it is used with', () => {
+    const file = join(tmpDir(), 'keys.json');
+    const legacy = fakeSafeStorage.encryptString('sk-from-version-one').toString('base64');
+    writeFileSync(file, JSON.stringify({ version: 1, keys: { p1: legacy } }));
+    const keys = new KeyStore(file, fakeSafeStorage, 'win32');
+    expect(keys.status('p1')).toMatchObject({ present: true });
+    expect(keys.get('p1', 'https://api.example.com/v1')).toBe('sk-from-version-one');
+    expect(JSON.parse(readFileSync(file, 'utf8')).keys.p1).toEqual({ origin: 'https://api.example.com', key: legacy });
+    expect(() => keys.get('p1', 'https://elsewhere.example/v1')).toThrow();
   });
 
   it('refuses to store keys on Linux when only the basic_text backend exists', () => {
     const keys = new KeyStore(join(tmpDir(), 'keys.json'), { ...fakeSafeStorage, getSelectedStorageBackend: () => 'basic_text' }, 'linux');
     expect(keys.storeStatus()).toMatchObject({ available: false, backend: 'basic_text' });
-    expect(() => keys.set('p', 'k')).toThrow(/keyring/);
+    expect(() => keys.set('p', 'k', 'https://api.example.com')).toThrow(/keyring/);
     const ok = new KeyStore(join(tmpDir(), 'keys.json'), fakeSafeStorage, 'linux');
     expect(ok.storeStatus().available).toBe(true);
   });

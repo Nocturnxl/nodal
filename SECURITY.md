@@ -27,7 +27,7 @@ Only the latest release receives fixes.
 - **Outbound requests** go only to hosts of providers you configured, over HTTPS (plain HTTP only to your own computer, or your local network after confirmation).
 - **Model output** is treated as untrusted: no raw HTML, no automatic loading of remote content, links only after confirmation.
 - **Conversations at rest** can be encrypted with a passphrase.
-- **Packaged builds** refuse to run with a modified application archive.
+- **Packaged builds** on Windows and macOS refuse to run with a modified application archive (`app.asar`). The check does not cover the SQLite library, which sits outside the archive, and Electron does not enforce it on Linux.
 
 The details are in the [architecture document](docs/architecture.md#security-model).
 
