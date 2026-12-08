@@ -1,6 +1,9 @@
 package app.nodal;
 
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -636,6 +639,19 @@ public class NodalNativePlugin extends Plugin {
         send.putExtra(Intent.EXTRA_SUBJECT, title);
         send.putExtra(Intent.EXTRA_TEXT, text);
         getActivity().startActivity(Intent.createChooser(send, title));
+        call.resolve();
+    }
+
+    // The WebView's own clipboard API is not dependable on Android, so Copy comes here.
+    @PluginMethod
+    public void copyText(PluginCall call) {
+        String text = call.getString("text", "");
+        ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            call.reject("No clipboard on this device.");
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("NODAL", text));
         call.resolve();
     }
 

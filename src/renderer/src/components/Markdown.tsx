@@ -55,7 +55,7 @@ const components: Components = {
     const lang = /language-([\w+#.-]+)/.exec(className)?.[1];
     return (
       <div className="codeblock">
-        <div className="flex h-8 items-center justify-between border-b border-line pr-1 pl-3 text-[11.5px] text-muted">
+        <div className="codehead flex h-8 items-center justify-between border-b border-line pr-1 pl-3 text-[11.5px] text-muted">
           <span className="font-mono">{lang ?? 'text'}</span>
           <CopyButton text={() => nodeText(children).replace(/\n$/, '')} label="Copy code" />
         </div>

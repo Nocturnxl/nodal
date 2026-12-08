@@ -1,4 +1,4 @@
-import { app, dialog, shell } from 'electron';
+import { app, clipboard, dialog, shell } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { CH } from '@shared/api';
@@ -36,6 +36,10 @@ export function registerDataIpc(ctx: AppContext): void {
     if (res.canceled || !res.filePath) return null;
     writeFileSync(res.filePath, format === 'markdown' ? exportConversationMarkdown(store, id) : exportConversationJson(store, id), 'utf8');
     return res.filePath;
+  });
+
+  handle(ctx, CH.copyConversation, schemas.copyConversation, ({ id }) => {
+    clipboard.writeText(exportConversationMarkdown(store, id));
   });
 
   // With a passphrase the same ZIP is written encrypted, as a .nodalx file.
@@ -110,6 +114,10 @@ export function registerDataIpc(ctx: AppContext): void {
   });
   handle(ctx, CH.appOpenLogFolder, schemas.none, async () => {
     await shell.openPath(ctx.paths.logs);
+  });
+
+  handle(ctx, CH.appCopyText, schemas.copyText, ({ text }) => {
+    clipboard.writeText(text);
   });
 
   // Links from model output: http(s) only, and only after the user has seen the full URL.

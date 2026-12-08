@@ -95,6 +95,10 @@ const impl = {
     },
     async openUrl() {},
     async shareText() {},
+    // Kept on the page so a test can read what was copied.
+    async copyText({ text }) {
+      window.__previewClipboard = text;
+    },
     async appInfo() {
       return { version: require('../../package.json').version, build: '1', sdk: 36, device: 'Preview', webview: process.versions.chrome };
     },

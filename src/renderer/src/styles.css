@@ -336,8 +336,17 @@ button:not(:disabled) {
 .md .codeblock {
   border: 1px solid var(--line);
   border-radius: 8px;
-  overflow: hidden;
+  /* clip, not hidden: hidden would make the block a scroller and stop its
+     header (language and Copy) sticking while you scroll a long block. */
+  overflow: clip;
   background: var(--code);
+}
+.md .codeblock > .codehead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--code);
+  border-radius: 8px 8px 0 0;
 }
 .md .codeblock pre {
   margin: 0;

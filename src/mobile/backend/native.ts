@@ -45,6 +45,7 @@ export interface NodalNativePlugin {
   openDocument(opts: { mimes: string[] }): Promise<{ cancelled: boolean; name?: string; size?: number; data?: string }>;
   openUrl(opts: { url: string }): Promise<void>;
   shareText(opts: { title: string; text: string }): Promise<void>;
+  copyText(opts: { text: string }): Promise<void>;
   appInfo(): Promise<{ version: string; build: string; sdk: number; device: string; webview: string }>;
 }
 

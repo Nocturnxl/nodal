@@ -38,6 +38,10 @@ export function registerMobileDataIpc(ctx: AppContext, log: MobileLogger, info: 
     return save(`${safeName(conv.title)}.${format === 'markdown' ? 'md' : 'json'}`, format === 'markdown' ? 'text/markdown' : 'application/json', new TextEncoder().encode(text));
   });
 
+  handle(ctx, CH.copyConversation, schemas.copyConversation, async ({ id }) => {
+    await NodalNative.copyText({ text: exportConversationMarkdown(store, id) });
+  });
+
   handle(ctx, CH.exportAll, schemas.exportAll, async ({ passphrase }) => {
     const zip = exportAllZip(store, attachments);
     const date = new Date().toISOString().slice(0, 10);
@@ -85,6 +89,10 @@ export function registerMobileDataIpc(ctx: AppContext, log: MobileLogger, info: 
   });
   handle(ctx, CH.appOpenLogFolder, schemas.none, async () => {
     await NodalNative.shareText({ title: 'NODAL log', text: log.text() || 'The log is empty.' });
+  });
+
+  handle(ctx, CH.appCopyText, schemas.copyText, async ({ text }) => {
+    await NodalNative.copyText({ text });
   });
 
   // Links from model output: http(s) only, and only after the user has seen the full URL.

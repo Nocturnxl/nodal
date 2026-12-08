@@ -121,20 +121,22 @@ export function Label({ children, hint }: { children: ReactNode; hint?: ReactNod
   );
 }
 
-export function CopyButton({ text, label = 'Copy', className }: { text: string | (() => string); label?: string; className?: string }) {
+/** Copies `text`, or runs `copy` for copies made elsewhere (such as a whole conversation). */
+export function CopyButton({ text, copy, label = 'Copy', icon, className }: { text?: string | (() => string); copy?: () => Promise<void>; label?: string; icon?: ReactNode; className?: string }) {
   const [done, setDone] = useState(false);
   return (
     <IconButton
       label={done ? 'Copied' : label}
       className={className}
       onClick={async () => {
-        if (await copyText(typeof text === 'function' ? text() : text)) {
+        const ok = copy ? await copy().then(() => true, () => false) : await copyText(typeof text === 'function' ? text() : (text ?? ''));
+        if (ok) {
           setDone(true);
           setTimeout(() => setDone(false), 1200);
         }
       }}
     >
-      {done ? <Check size={14} /> : <Copy size={14} />}
+      {done ? <Check size={14} /> : (icon ?? <Copy size={14} />)}
     </IconButton>
   );
 }

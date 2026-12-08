@@ -106,12 +106,11 @@ function lockDownRendererSession(): void {
       (DEV_ORIGIN !== undefined && (u.startsWith(`${DEV_ORIGIN}/`) || u.startsWith(`${DEV_ORIGIN.replace(/^http/, 'ws')}/`)));
     callback({ cancel: !ok });
   });
-  // Every web permission is denied except writing text to the clipboard (Copy
-  // buttons) and, for voice chat, the microphone: audio only, never the camera
-  // or the screen, and only for the app's own page.
+  // Every web permission is denied except, for voice chat, the microphone:
+  // audio only, never the camera or the screen, and only for the app's own
+  // page. Copy buttons write the clipboard through the main process.
   const ours = (url: string | undefined) => onOrigin(url, APP_ORIGIN) || onOrigin(url, DEV_ORIGIN);
   ses.setPermissionRequestHandler((_wc, permission, callback, details) => {
-    if (permission === 'clipboard-sanitized-write') return callback(true);
     if (permission === 'media') {
       const types = (details as Electron.MediaAccessPermissionRequest).mediaTypes ?? [];
       return callback(types.length === 1 && types[0] === 'audio' && ours(details.requestingUrl));
@@ -119,7 +118,6 @@ function lockDownRendererSession(): void {
     callback(false);
   });
   ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
-    if (permission === 'clipboard-sanitized-write') return true;
     return permission === 'media' && details.mediaType === 'audio' && ours(requestingOrigin);
   });
 }
