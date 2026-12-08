@@ -124,6 +124,8 @@ export const schemas = {
   }),
   attachmentGet: z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }),
   openExternal: z.object({ url: z.string().max(4000) }),
+  copyText: z.object({ text: z.string().max(16 * 1024 * 1024) }),
+  copyConversation: z.object({ id }),
   passphrase: z.object({ passphrase }),
   voiceTranscribe: z.object({
     providerId: id,

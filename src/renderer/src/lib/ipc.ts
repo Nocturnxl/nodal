@@ -34,7 +34,7 @@ export function errorDetailsText(err: NormalizedError): string {
 
 export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
+    await window.nodal.app.copyText(text);
     return true;
   } catch {
     return false;
